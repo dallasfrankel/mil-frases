@@ -359,6 +359,8 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .tstate.mid { background: var(--sun-soft); color: var(--ink); }
 .tstate.strong { background: var(--good-soft); color: var(--good); }
 .tstate.new { background: color-mix(in srgb, var(--sea) 14%, var(--card)); color: var(--sea); }
+.tstate.now { background: color-mix(in srgb, var(--accent) 16%, var(--card)); color: var(--accent); }
+.tstate.later { background: transparent; color: var(--muted); border: 1px dashed var(--line); padding: 1px 7px; }
 .tcounts { display: flex; gap: 6px; flex-wrap: wrap; }
 .fams { display: grid; gap: 4px; }
 .famrow { display: grid; grid-template-columns: minmax(0, 1fr) 32% 92px; gap: 10px; align-items: center; color: var(--ink); text-decoration: none; padding: 7px 2px; border-top: 1px solid var(--line); font-size: 14px; }
@@ -372,6 +374,8 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .trow { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
 .trow.weak { border-left: 4px solid var(--bad); }
 .trow.strong { border-left: 4px solid var(--good); }
+.trow.now { border-left: 4px solid var(--accent); }
+.trow.later summary .tname b { color: var(--muted); }
 .trow summary { list-style: none; cursor: pointer; padding: 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; }
 .trow summary::-webkit-details-marker { display: none; }
 .trow summary .tmeter { grid-column: 1 / -1; height: 6px; }
@@ -681,7 +685,7 @@ function setBack(id, on) { if (!S.back) S.back = {}; S.back[id] = [on ? 1 : 0, D
 /* What new sentences come from: those pinned by the lessons you finished (latest first), the others you haven't seen, in
    order, then the ones sent to the back. */
 const newPool = () => {
-  const U = unlockedWords(), open = (s) => wordsOpen(s, U);
+  const U = unlockedWords(), P = topicsInPlay(), open = (s) => canCome(s, U, P);
   const pinned = pinnedNew().filter(open), have = new Set(pinned.map((s) => s.id));
   // The rest in order, with your focus topics (the plan's, and any you're struggling with) mixed in: see mixFocus.
   return [...pinned, ...mixFocus(unseen().filter((s) => !have.has(s.id) && open(s)), focusTopics()), ...backQueue().map((id) => BYID[id]).filter(open)];
@@ -745,7 +749,35 @@ function unlockedWords() {
   return U;
 }
 const wordsOpen = (s, U = unlockedWords()) => !s || s.t !== "tr" || (Array.isArray(s.vw) && s.vw.some((v) => v.split(" ").every((k) => !k || k.split("|").some((x) => U.has(x)))));
-const dueIds = () => { const t = today(), U = unlockedWords(); return Object.keys(S.c).filter((id) => BYID[id] && S.c[id][1] <= t && !isBack(id) && wordsOpen(BYID[id], U)).sort((x, y) => S.c[x][1] - S.c[y][1] || ORDER[x] - ORDER[y]); };
+/* Topics come in one at a time, in the course's order (topics.json start and ladder). In play: the topics of the course's
+   first four days (start), those of the lessons you've finished, the plan's focus, any you've done TOPIC_READY questions of,
+   and the first topic on the ladder after those that has a question you could do: the one you're learning now. The next
+   one comes once you've done TOPIC_READY questions of it. A question, new or due or missed earlier today, only comes up
+   when all its topics are in play; the rest wait until you get there. Until topics.json has loaded nothing waits. */
+const TOPIC_READY = 5;
+let playMemo = { key: "", val: null };
+function topicsInPlay() {
+  if (!TOPICS || !Array.isArray(TOPICS.ladder)) return null;
+  const key = Object.keys(S.c).length + "|" + lessonsDoneCount() + "|" + JSON.stringify((Plan.data && Plan.data.focus) || []) + "|" + backQueue().length;
+  if (playMemo.key === key) return playMemo.val;
+  const on = new Set(TOPICS.start || []);
+  for (const n in S.ld || {}) if (S.ld[n][0]) for (const t of TOPICS.topics) if ((t.days || []).includes(+n)) on.add(t.id);
+  for (const id of (Plan.data && Plan.data.focus) || []) on.add(id);
+  for (const t of TOPICS.topics) if (topicItems(t.id).filter((s) => S.c[s.id]).length >= TOPIC_READY) on.add(t.id);
+  let now = null;
+  for (const id of TOPICS.ladder) {
+    if (on.has(id)) continue;
+    on.add(id);
+    // a topic none of whose questions you could do yet (they all need a later one too) doesn't hold up the next
+    if (topicItems(id).some((s) => !S.c[s.id] && !isBack(s.id) && (s.g || []).every((g) => on.has(g)))) { now = id; break; }
+  }
+  playMemo = { key, val: { on, now } };
+  return playMemo.val;
+}
+const topicsOpen = (s, P = topicsInPlay()) => !s || !P || (s.g || []).every((g) => P.on.has(g));
+/* Whether a question can come up now: its topics are in play and, for a translation, you know its words. */
+const canCome = (s, U, P) => wordsOpen(s, U) && topicsOpen(s, P);
+const dueIds = () => { const t = today(), U = unlockedWords(), P = topicsInPlay(); return Object.keys(S.c).filter((id) => BYID[id] && S.c[id][1] <= t && !isBack(id) && canCome(BYID[id], U, P)).sort((x, y) => S.c[x][1] - S.c[y][1] || ORDER[x] - ORDER[y]); };
 const todayLog = () => S.log[dayKey(today())] || [0, 0, 0];
 const newLeftToday = () => Math.max(0, S.set.perDay - todayLog()[2]);
 const unseen = () => SENT.filter((s) => !S.c[s.id] && !isBack(s.id));
@@ -757,8 +789,8 @@ const AGAIN_GAP = 10 * 60 * 1000;
 function againIds() {
   const list = Hist.days[dayKey(today())] || [], last = {};
   for (const x of list) if (x.k === "first" || x.k === "again") last[x.id] = x;
-  const now = Date.now(), t = today(), U = unlockedWords();
-  return Object.keys(last).filter((id) => BYID[id] && !last[id].ok && now - last[id].t >= AGAIN_GAP && !(S.c[id] && S.c[id][1] <= t) && !isBack(id) && wordsOpen(BYID[id], U))
+  const now = Date.now(), t = today(), U = unlockedWords(), P = topicsInPlay();
+  return Object.keys(last).filter((id) => BYID[id] && !last[id].ok && now - last[id].t >= AGAIN_GAP && !(S.c[id] && S.c[id][1] <= t) && !isBack(id) && canCome(BYID[id], U, P))
     .sort((a, b) => last[a].t - last[b].t);
 }
 const toReview = () => dueIds().length + againIds().length;
@@ -2484,7 +2516,7 @@ function drillPool(limit) {
   // The persons, weakest first: right first time on new ones (0.7 until there are 5 to go on).
   const bases = seenBases(S.c), ranks = {}; for (const p of ["me", "you", "someone", "us", "group"]) { const x = topicState(p, bases); ranks[p] = x.tried >= 5 ? x.rate : 0.7; }
   const rank = (p) => ranks[p] ?? 0.7;
-  const cands = GEN.filter((s) => s.t === "cj" && !S.c[s.id] && !isBack(s.id) && known.has(s.w.root) && tenses.has(s.w.tense))
+  const P = topicsInPlay(), cands = GEN.filter((s) => s.t === "cj" && !S.c[s.id] && !isBack(s.id) && known.has(s.w.root) && tenses.has(s.w.tense) && topicsOpen(s, P))
     .sort((a, b) => rank(a.g[0]) - rank(b.g[0]) || ((ORDER[a.id] * 7919) % 1009) - ((ORDER[b.id] * 7919) % 1009));
   const out = [], verbs = new Set(), persons = new Set();
   for (const pass of [0, 1]) for (const s of cands) {
@@ -2494,20 +2526,22 @@ function drillPool(limit) {
   }
   return out;
 }
-/* The topics new sentences lean towards: the plan's focus and anything you're struggling with (up to 3, weakest first). */
+/* The topics new sentences lean towards: the plan's focus, anything you're struggling with (up to 3, weakest first) and the
+   topic you're learning now (topicsInPlay). */
 function focusTopics() {
   const f = new Set(((Plan.data && Plan.data.focus) || []).filter((id) => !TOPICS || TOPIC[id]));
   for (const x of allTopicStates().filter((x) => x.state === "weak").sort((a, b) => a.level - b.level).slice(0, 3)) f.add(x.t.id);
+  const P = topicsInPlay(); if (P && P.now) f.add(P.now);
   return [...f];
 }
 /* Extra practice in a normal round: a new question (never seen in any form) from a concept you're focusing on, and a person
    drill for the person you're weakest at. With no focus, two person drills. */
 function practicePool(limit) {
   if (limit <= 0) return [];
-  const out = [], bases = seenBases(S.c), known = knownVerbs();
+  const out = [], bases = seenBases(S.c), known = knownVerbs(), P = topicsInPlay();
   for (const id of focusTopics().filter((id) => TOPIC[id] && TOPIC[id].kind !== "words")) {
     if (out.length >= limit - 1) break;
-    const s = topicItems(id).find((x) => x.gen && x.t !== "wd" && !S.c[x.id] && !isBack(x.id) && !bases.has(x.src || x.id) && (x.t !== "cj" || known.has(x.w.root)));
+    const s = topicItems(id).find((x) => x.gen && x.t !== "wd" && !S.c[x.id] && !isBack(x.id) && !bases.has(x.src || x.id) && (x.t !== "cj" || known.has(x.w.root)) && topicsOpen(x, P));
     if (s && !out.includes(s.id)) out.push(s.id);
   }
   for (const id of drillPool(limit - out.length)) if (!out.includes(id)) out.push(id);
@@ -2556,7 +2590,10 @@ function renderPlanCard() {
 /* ---------- topic stats: the headline on the home screen, and every topic under #topics ---------- */
 const pctOf = (x) => Math.round(x * 100) + "%";
 function topicMeter(progress, state) { return h("div", { class: "meter tmeter " + state, role: "img", "aria-label": `${pctOf(progress)} of the way to mastered` }, h("i", { style: `width:${Math.max(progress > 0 ? 3 : 0, progress * 100)}%` })); }
-const stateChip = (state) => h("span", { class: "tstate " + state }, TOPIC_STATES[state]);
+/* Where a topic stands in the order topics come in (topicsInPlay): the one you're learning now, or one that comes later. */
+const PLAY_STATES = { now: "Learning now", later: "Comes later" };
+const playState = (id, P = topicsInPlay()) => (!P ? null : P.now === id ? "now" : P.on.has(id) ? null : "later");
+const stateChip = (state) => h("span", { class: "tstate " + state }, TOPIC_STATES[state] || PLAY_STATES[state]);
 /* A concept: "6 of your last 10 new ones right first time · 140 new left". Words: "12 of 28 words mastered · 70% right lately". */
 function topicLine(x) {
   if (x.words) return `${Math.floor(x.have + 1e-9)} of ${x.size} mastered${x.n ? ` · ${pctOf(x.score)} right lately` : ""}`;
@@ -2587,6 +2624,8 @@ function renderTopicsCard() {
     h("div", { class: "mastery" }, ring, h("div", { style: "display:grid;gap:4px;min-width:0" },
       h("h2", {}, "Your topics"),
       h("div", { class: "note" }, `${mastered} of ${all.length} topics mastered`),
+      (() => { const P = topicsInPlay(), later = P ? all.filter((x) => !P.on.has(x.t.id)).length : 0;
+        return P && P.now ? h("div", { class: "note" }, "Learning now: ", h("b", {}, TOPIC[P.now].name), later ? ` · ${later} more to come` : "") : null; })(),
       h("div", { class: "tcounts" }, ["weak", "mid", "new", "strong"].filter((st) => count(st)).map((st) => h("span", { class: "tstate " + st }, `${count(st)} ${TOPIC_STATES[st].toLowerCase()}`))))),
     h("div", { class: "fams" }, fam),
     needs.length ? h("div", { style: "display:grid;gap:6px" }, h("div", { class: "eyebrow" }, "Struggling"), h("ul", { class: "trows-s" }, needs.map(rowSmall)))
@@ -2597,15 +2636,18 @@ function renderTopicsCard() {
 function renderTopicsPage(focusGroup) {
   const view = $("#view");
   if (!TOPICS) { view.replaceChildren(h("p", { class: "loading" }, "Loading topics…")); loadTopics().then(() => { if (location.hash.startsWith("#topics")) renderTopicsPage(focusGroup); }).catch(() => view.replaceChildren(h("p", { class: "loading" }, "The topics didn't load. Check your connection and try again."))); return; }
-  const all = allTopicStates(), st = myTopicStats();
+  const all = allTopicStates(), st = myTopicStats(), P = topicsInPlay(), shown = (x) => playState(x.t.id, P) || x.state;
   const row = (x) => {
-    const t = x.t, s = st[t.id], kinds = s ? Object.entries(s.kinds).sort((a, b) => b[1] - a[1]) : [];
+    const t = x.t, s = st[t.id], kinds = s ? Object.entries(s.kinds).sort((a, b) => b[1] - a[1]) : [], ps = playState(t.id, P);
+    const done = ps === "now" ? topicItems(t.id).filter((q) => S.c[q.id]).length : 0;
     const misses = s ? s.misses.slice(-3).reverse() : [];
     const lessons = (t.days || []).filter((d) => d >= 1 && d <= 28);
-    return h("li", {}, h("details", { class: "trow " + x.state },
-      h("summary", {}, h("div", { class: "tname" }, h("b", {}, t.name), h("span", { class: "note" }, topicLine(x))), stateChip(x.state), topicMeter(x.progress, x.state)),
+    return h("li", {}, h("details", { class: "trow " + (ps || x.state) },
+      h("summary", {}, h("div", { class: "tname" }, h("b", {}, t.name), h("span", { class: "note" }, ps === "later" && !x.seen ? `${x.left} new ${x.left === 1 ? "one" : "ones"} waiting for you` : topicLine(x))), stateChip(ps || x.state), topicMeter(x.progress, x.state)),
       h("div", { class: "tbody" },
         h("p", { class: "note", style: "margin:0" }, t.about),
+        ps === "now" ? h("p", { class: "note", style: "margin:0" }, `You're learning this one now: its questions come up in your rounds. The next topic comes once you've done ${TOPIC_READY} of them (${Math.min(done, TOPIC_READY)} so far).`)
+          : ps === "later" ? h("p", { class: "note", style: "margin:0" }, "Its questions wait until you get here: topics come in one at a time, in the course's order, or with the lesson that teaches them.") : null,
         h("p", { class: "note", style: "margin:0" }, x.words ? "Judged on knowing the words: mastered at 90%." : `Judged on first sight: ${FIRST_NEEDED} of your last ${FIRST_WINDOW} new ones right first time, on 2 days.${x.state === "mid" && x.nailed >= FIRST_NEEDED ? " Do a few more on another day to confirm it." : ""}`),
         kinds.length ? h("div", { class: "row", style: "gap:6px" }, h("span", { class: "note" }, "Your misses here:"), kinds.map(([k, n]) => h("span", { class: "chip kchip" }, `${MISTAKE_KINDS[k]} ×${n}`))) : null,
         misses.length ? h("ul", { class: "sum-list" }, misses.map((m) => { const q = BYID[m.id]; return q ? h("li", { style: "grid-template-columns:28px minmax(0,1fr)" }, h("span", { class: "m no" }, "✗"),
@@ -2615,8 +2657,9 @@ function renderTopicsPage(focusGroup) {
   };
   const head = h("section", { class: "card" }, h("div", { class: "eyebrow" }, "Topics"), h("h1", { style: "font-size:28px" }, "Everything you're learning"),
     h("p", { class: "note", style: "margin:0" }, "Tap a topic to see how it's going and what you miss. You don't pick what to practise: Play leans on whatever you're struggling with."),
+    h("p", { class: "note", style: "margin:0" }, `Topics come in one at a time, in the course's order: the next one comes once you've done ${TOPIC_READY} questions of the newest, and a lesson brings in the topics it teaches. Questions from topics you haven't reached wait until you get there.`),
     h("p", { class: "note", style: "margin:0" }, TOPICS_RULE),
-    h("div", { class: "tcounts" }, ["weak", "mid", "new", "strong", "todo"].map((s2) => { const n = all.filter((x) => x.state === s2).length; return n ? h("span", { class: "tstate " + s2 }, `${n} ${TOPIC_STATES[s2].toLowerCase()}`) : null; })));
+    h("div", { class: "tcounts" }, ["now", "weak", "mid", "new", "strong", "todo", "later"].map((s2) => { const n = all.filter((x) => shown(x) === s2).length; return n ? h("span", { class: "tstate " + s2 }, `${s2 === "now" ? "" : n + " "}${(TOPIC_STATES[s2] || PLAY_STATES[s2]).toLowerCase()}${s2 === "now" ? ": " + TOPIC[P.now].name : ""}`) : null; })));
   const fams = TOPICS.groups.map((g) => {
     const xs = all.filter((x) => x.t.group === g.id); if (!xs.length) return null;
     const p = xs.reduce((a, x) => a + x.progress, 0) / xs.length;
@@ -3071,10 +3114,11 @@ function route() {
       const i = Play.resumeAt; Play.resumeAt = null;
       if (i < Play.queue.length) { Play.idx = i; renderQuestion(); window.scrollTo(0, 0); } else renderSummary();
     } else if (back && Play.queue.length) { if (Play.done) renderSummary(true); else resumeRound(back); }
-    else if (!COURSE && lessonsDoneCount() && !Play.courseTried) {
-      // The words of the lessons you've finished count as unlocked (see unlockedWords): load the course first, once.
-      Play.courseTried = true; $("#view").replaceChildren(h("p", { class: "loading" }, "Loading…"));
-      loadCourse().catch(() => {}).then(() => { if (location.hash === "#play") route(); });
+    else if (((!COURSE && lessonsDoneCount()) || !TOPICS) && !Play.dataTried) {
+      // The words of the lessons you've finished count as unlocked (unlockedWords), and topics come in one at a time
+      // (topicsInPlay): load the course and the topics before choosing the round, once.
+      Play.dataTried = true; $("#view").replaceChildren(h("p", { class: "loading" }, "Loading…"));
+      Promise.all([loadCourse().catch(() => {}), loadTopics().catch(() => {})]).then(() => { if (location.hash === "#play") route(); });
     }
     else { Play.resumeAt = null; startRound(); }
   }
@@ -3091,7 +3135,7 @@ window.addEventListener("hashchange", (e) => {
 });
 
 /* Testing on this computer only (never on the published app): the state, for the browser's console. */
-if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) window.__mil = { get Play() { return Play; }, get S() { return S; }, BYID, get GEN() { return GEN; }, get Plan() { return Plan; }, myTopicStats, topicState, setPlan, route, unlockedWords, wordsOpen, newPool, dueIds, againIds };
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) window.__mil = { get Play() { return Play; }, get S() { return S; }, BYID, get GEN() { return GEN; }, get Plan() { return Plan; }, myTopicStats, topicState, setPlan, route, unlockedWords, wordsOpen, newPool, dueIds, againIds, topicsInPlay, topicsOpen, get TOPIC() { return TOPIC; } };
 
 /* ---------- boot ---------- */
 fetch("sentences.json", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((list) => {

@@ -8,6 +8,8 @@
     { "id": "spanish", "name": "Spanish traps", "about": "Where thinking in Spanish gives the wrong Portuguese." },
     { "id": "talk", "name": "How people talk", "about": "Spoken forms, slang, fillers, being polite." }
   ],
+  "start": ["everyday-words", "sp-rules", "you", "us", "ser-estar", "numbers-time", "tr-estar-com", "tr-ficar", "verbs-vocab", "me", "someone", "group", "present", "going-to", "infinitive", "questions", "negatives", "tr-gostar", "tr-ir-inf"],
+  "ladder": ["food", "agreement", "contractions", "possessives", "prepositions", "por-para", "tr-muito", "tr-que", "getting-around", "spoken", "ongoing", "preterite", "tr-perfect", "false-friends", "imperfect", "past-mix", "connectors", "time-words", "pronouns", "commands", "diminutives", "tr-gender", "plurals", "comparing", "feelings", "polite", "texting", "future-would", "subj-if", "subj-present", "subj-future", "pers-inf", "nights-out", "fillers", "slang", "regional", "swearing"],
   "topics": [
     { "id": "verbs-vocab", "group": "words", "kind": "words", "name": "Verbs: what they mean", "days": [4], "about": "The basic form of each verb: comer = to eat, chegar = to arrive." },
     { "id": "everyday-words", "group": "words", "kind": "words", "name": "Everyday words", "days": [], "about": "Nouns, adjectives and adverbs you need every day." },
