@@ -343,6 +343,8 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .tr-yours { font-size: 16px; overflow-wrap: anywhere; }
 .tr-yours .x { text-decoration: line-through; color: var(--bad); font-weight: 600; }
 .kind-line { font-size: 13px; font-weight: 700; color: var(--bad); }
+.lesson-link { justify-self: start; font-size: 14px; font-weight: 700; color: var(--accent); text-decoration: none; }
+.lesson-link .note { font-weight: 500; }
 
 /* Topics: how close each thing you're learning is to mastered. State colour always comes with its name. */
 .tmeter i { background: var(--accent); }
@@ -1036,8 +1038,7 @@ function renderHome() {
       h("a", { class: "btn small", href: "#sentences" }, "Open")),
     h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:12px" },
       h("div", {}, h("b", { class: "row", style: "gap:6px;flex-wrap:nowrap" }, h("span", { class: "srow-star", html: ICON.star }), starN ? `${starN} marked important` : "Important sentences"),
-        h("div", { class: "note" }, starN ? "They come back twice as often. Practice them any time, due or not." : "Tap the star at the top while you play to mark a sentence important. Important ones come back twice as often.")),
-      starN ? h("button", { class: "btn small primary", type: "button", onclick: () => { Play.only = "star"; location.hash = "#play"; } }, "Practice") : null));
+        h("div", { class: "note" }, starN ? "They come back twice as often." : "Tap the star at the top while you play to mark a sentence important. Important ones come back twice as often."))));
   // Topics lead the stats: how close you are to mastering each thing you're learning. Sentence counts come after.
   $("#view").replaceChildren(...[todayCard, installCard, OFFLINE_BUILD ? renderPendingCard() : null, renderPlanCard(), renderTopicsCard(), lessonCard, browseCard, ...renderStats(), renderMistakesCard(), renderMixups(), renderSettings()].filter(Boolean));
 }
@@ -1340,19 +1341,12 @@ async function importBackup(input) {
 /* ---------- play ---------- */
 const ALLOW_PICK = false;                       // "Pick from 4" is hidden for now; set true to bring it back
 const answerMode = () => (ALLOW_PICK ? S.set.mode : "type");
-const Play = { queue: [], idx: 0, results: [], answered: false, extraNew: 0, cur: null, only: null };
-/* The important ones to practice: soonest due first (never-again ones last), then the least mastered. */
-function starRoundIds() {
-  const t = today(), due = (id) => (S.c[id] ? S.c[id][1] : t), m = (id) => (S.c[id] ? S.c[id][0] : -1);
-  return starredIds().sort((x, y) => due(x) - due(y) || m(x) - m(y) || ORDER[x] - ORDER[y]);
-}
+/* One way to practise: Play. The round is worked out for you (startRound): reviews, misses from earlier today, new
+   sentences (your finished lessons' first, the plan's focus and anything you're struggling with mixed in), drills. */
+const Play = { queue: [], idx: 0, results: [], answered: false, extraNew: 0, cur: null, resumeAt: null };
 function startRound() {
   let ids;
-  if (Play.only === "star") ids = starRoundIds();
-  else if (/^lesson:\d+$/.test(Play.only || "")) ids = lessonRoundIds(+Play.only.slice(7));
-  else if (/^topic:/.test(Play.only || "")) ids = topicRoundIds(Play.only.slice(6));
-  else if (Play.only === "plan") ids = planRoundIds();
-  else {
+  {
     // Due reviews first. Misses from earlier today take at most half of what's left, mixed in with new sentences that fill
     // the rest (past the daily number of new ones if needed, so a round is never all repeats while new ones remain).
     // Two places go to extra practice (practicePool: a new question from a focus concept, a person drill), and a new verb
@@ -1365,7 +1359,16 @@ function startRound() {
       nNew = Math.min(pool.length, left - nAgain);
       nAgain = Math.min(again.length, left - nNew);            // not enough new ones left: more repeats instead
     }
-    const fresh = pool.slice(0, nNew).map((s) => s.id), rep = again.slice(0, nAgain), mixed = [];
+    // Variety: at most 2 new ones on the same main topic in a round (the rest wait for the next one).
+    const fresh = [], per = {}, skipped = [];
+    for (const x of pool) {
+      if (fresh.length >= nNew) break;
+      const m = (x.gx || x.g || [])[0];
+      if (m && (per[m] || 0) >= 2) { skipped.push(x.id); continue; }
+      per[m] = (per[m] || 0) + 1; fresh.push(x.id);
+    }
+    while (fresh.length < nNew && skipped.length) fresh.push(skipped.shift());
+    const rep = again.slice(0, nAgain), mixed = [];
     for (let i = 0; i < Math.max(fresh.length, rep.length); i++) { if (fresh[i]) mixed.push(fresh[i]); if (rep[i]) mixed.push(rep[i]); }
     if (fresh.length || rep.length) drills.forEach((d, k) => mixed.splice(Math.round(((k + 1) * mixed.length) / (drills.length + 1)) + k, 0, d));
     else mixed.push(...drills);
@@ -1374,8 +1377,8 @@ function startRound() {
   }
   Play.extraNew = 0; Play.done = false;
   // A round is 10, plus any word cards that came in before new verbs.
-  const cards = Play.only ? 0 : ids.filter((id) => BYID[id] && BYID[id].t === "wd" && !S.c[id]).length;
-  Play.queue = ids.slice(0, 10 + cards).map((id) => ({ id, retry: false, again: !Play.only && !!Play.againSet?.has(id) }));
+  const cards = ids.filter((id) => BYID[id] && BYID[id].t === "wd" && !S.c[id]).length;
+  Play.queue = ids.slice(0, 10 + cards).map((id) => ({ id, retry: false, again: !!Play.againSet?.has(id) }));
   Play.idx = 0; Play.results = []; Play.outcomes = [];
   if (!Play.queue.length) { location.hash = "#home"; toast("Nothing left for today."); return; }
   renderQuestion();
@@ -1573,7 +1576,9 @@ function accentPairNote(typed, answer) {
    uses exactly the numbers you see. It may use only: BYID, norm, bare, lettersOff, SPANISH, dayKey, dayNum. */
 /* @insights-start */
 const TOPIC_STATES = { weak: "Struggling", mid: "Getting there", strong: "Mastered", new: "Just started", todo: "Not started" };
-const MISTAKE_KINDS = { spanish: "Spanish slipped in", form: "Right word, wrong form", small: "Mixed up small words", order: "Word order", spelling: "Spelling", other: "Another word", dk: "Didn't know" };
+const MISTAKE_KINDS = { spanish: "Spanish slipped in", serestar: "Ser and estar mixed up", form: "Right word, wrong form", small: "Mixed up small words", order: "Word order", spelling: "Spelling", other: "Another word", dk: "Didn't know" };
+const SER_FORMS = new Set("ser sou e somos sao era eram fui foi fomos foram seja sejam fosse fossem sendo sido".split(" "));
+const ESTAR_FORMS = new Set("estar estou to esta ta estamos tamo estao tao estava tava estavam tavam estive esteve estivemos estiveram esteja estejam estivesse estando".split(" "));
 const SMALL_WORDS = new Set(("o a os as um uma uns umas de do da dos das em no na nos nas num numa nuns numas por pelo pela pelos pelas para pra pro pros pras com sem ate ao aos e ou " +
   "que se me te lhe lhes mim ti eu tu ele ela eles elas isso isto aquilo esse essa este esta aquele aquela meu minha seu sua dele dela nesse nessa neste nesta " +
   "naquele naquela desse dessa deste desta daquele daquela la lo le el los las del al y en con").split(" "));
@@ -1607,8 +1612,9 @@ function slotKind(s, typed, accepted) {
   // Another form of the same word: a listed form or the root; for verbs the same stem with another ending; for other
   // words the same word with another gender or number ending (-o/-a/-s/-es).
   const verb = !!(s.w && s.w.pos === "verb"), infl = /^(a|o|as|os|s|es|e|)$/;
+  if ((SER_FORMS.has(b) && want.some((w) => ESTAR_FORMS.has(w))) || (ESTAR_FORMS.has(b) && want.some((w) => SER_FORMS.has(w)))) return "serestar";
   if (forms.includes(b) || want.some((w) => { const k = sharedStart(w, b); return w.length > 2 && k < Math.max(w.length, b.length) && k >= 3 && (verb ? k >= Math.min(w.length, b.length) - 3 : infl.test(w.slice(k)) && infl.test(b.slice(k))); })) return "form";
-  if (b.length >= 3 && want.some((w) => w.length >= 3 && lettersOff(w, b) <= (w.length <= 4 ? 1 : w.length >= 7 ? 3 : 2))) return "spelling";
+  if (b.length >= 3 && want.some((w) => w.length >= 3 && Math.abs(w.length - b.length) <= (w.length >= 7 ? 2 : 1) && lettersOff(w, b) <= (w.length <= 4 ? 1 : w.length >= 7 ? 3 : 2))) return "spelling";
   if (want.some((w) => w.length > 4 && sharedStart(w, b) >= 4)) return "form";
   if (want.some((w) => SMALL_WORDS.has(w)) && (SMALL_WORDS.has(b) || b.length <= 3)) return "small";
   return "other";
@@ -2094,6 +2100,10 @@ function finish(ok, info) {
   // Wrong: what kind of mistake it was (the same kinds your stats count).
   const kind = !ok && !info.gaveUp ? mistakeKind(s, { a: info.typed, dk: info.gaveUp }) : null;
   const kindLine = kind && kind !== "other" ? h("div", { class: "kind-line" }, MISTAKE_KINDS[kind]) : null;
+  // Wrong: a link to the lesson that teaches it. You come back to this round, at the next question.
+  const ln = !ok ? lessonFor(s, kind || "dk") : 0, lday = ln ? DAYS[ln - 1] : null;
+  const lessonLine = ln ? h("a", { class: "lesson-link", href: "#lesson-" + ln, onclick: () => { Play.resumeAt = Play.idx + 1; hush(); } },
+    h("span", {}, `Learn it: Day ${ln}`), lday ? h("span", { class: "note" }, ` · ${lday.title}`) : null, " →") : null;
   // Right: which answer counted, and what else works here.
   const others = multi ? [] : [s.cloze, ...(s.alts || [])].filter((a) => norm(a) !== norm(info.matched || s.cloze));
   const altLine = !ok || multi ? null : usedAlt
@@ -2118,7 +2128,7 @@ function finish(ok, info) {
     }
     if (firstAttempt) Play.results[Play.results.length - 1].ok = true;
     q.querySelectorAll(".filled.no, .filled-line.no").forEach((x) => x.classList.replace("no", "ok")); q.querySelector(".yours")?.remove(); q.querySelector(".tr-yours")?.remove();
-    sheet.className = "sheet good"; lbl.textContent = "Counted as right"; answerLine?.remove(); nearLine?.remove(); kindLine?.remove();
+    sheet.className = "sheet good"; lbl.textContent = "Counted as right"; answerLine?.remove(); nearLine?.remove(); kindLine?.remove(); lessonLine?.remove();
     infoEl.textContent = nextInfo(r2, true); nextBtn.textContent = nextLabel();
     e.currentTarget.remove(); fillMeta(); renderPill();
     playSfx(r2 && r2.m === 4 && (!before.card || before.card[0] < 4) ? "mastered" : "right");
@@ -2143,7 +2153,7 @@ function finish(ok, info) {
     if (open) requestAnimationFrame(() => { const r = panel.getBoundingClientRect(), limit = innerHeight - sheet.offsetHeight - 12, want = Math.min(r.height, 220); if (r.top + want > limit) window.scrollBy({ top: r.top + want - limit, behavior: "smooth" }); });
   });
   const sheet = h("div", { class: "sheet " + (ok ? "good" : "bad"), role: "region", "aria-label": "Result" },
-    h("div", { class: "sheet-in" }, lbl, kindLine, answerLine, altLine, accentLine, nearLine, infoEl, schedRow, override, h("div", { class: "sheet-btns" }, explainBtn, nextBtn)));
+    h("div", { class: "sheet-in" }, lbl, kindLine, answerLine, altLine, accentLine, nearLine, lessonLine, infoEl, schedRow, override, h("div", { class: "sheet-btns" }, explainBtn, nextBtn)));
   showPanel();
   $("#view").append(sheet);
   Play.ro = new ResizeObserver(() => $("#view").style.setProperty("--sheet-h", sheet.offsetHeight + "px"));
@@ -2203,6 +2213,18 @@ function wordCard(s) {
   }
   return card;
 }
+/* The lesson that teaches what you just missed. Of the topics this question tests, the one that fits the kind of mistake
+   comes first (a wrong form → its tense or person, small words → the small-words lesson, Spanish → the Spanish traps),
+   and of that topic's lesson days, one this sentence is linked to (d) if there is one. 0 when there's none. */
+function lessonFor(s, kind) {
+  if (!TOPICS) return 0;
+  const first = { form: ["verbs", "who", "forms"], small: ["small"], spanish: ["spanish"], order: ["small", "spanish"], spelling: ["spanish"] }[kind] || [];
+  const rank = (t) => { const i = first.indexOf(t.group); return i < 0 ? 99 : i; };
+  const topics = (s.g || []).map((id) => TOPIC[id]).filter(Boolean).map((t, i) => [t, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([t]) => t);
+  const own = s.gen ? [] : s.d || [], real = (d) => d >= 1 && d <= 28 && ![6, 13, 20, 27].includes(d);
+  for (const t of topics) { const days = (t.days || []).filter(real); if (days.length) return days.find((d) => own.includes(d)) || days[0]; }
+  return own.find(real) || 0;
+}
 /* The sentence with what you had to produce in bold (both blanks, or a translation's key words); a word card shows its meaning. */
 function markedHTML(s) {
   if (s.t === "wd") return `<b class="pt">${esc(s.cloze)}</b> = ${esc(s.en)}`;
@@ -2221,21 +2243,15 @@ function renderSummary() {
   playSfx("round");
   if (OFFLINE_BUILD) syncNow("round");
   const right = Play.results.filter((r) => r.ok).length;
-  const due = toReview(), nl = Math.min(newLeftToday(), newPool().length), starMode = Play.only === "star";
-  const lessonN = /^lesson:\d+$/.test(Play.only || "") ? +Play.only.slice(7) : 0;
-  const topicId = /^topic:/.test(Play.only || "") ? Play.only.slice(6) : "", planMode = Play.only === "plan";
-  const tx = topicId && TOPIC[topicId] ? topicState(topicId) : null;
+  const due = toReview(), nl = Math.min(newLeftToday(), newPool().length);
   $("#view").replaceChildren(
-    h("section", { class: "card today" }, h("div", { class: "eyebrow" }, starMode ? "Important sentences · round done" : lessonN ? `Day ${lessonN} sentences · round done` : topicId ? `${TOPIC[topicId] ? TOPIC[topicId].name : "Topic"} · round done` : planMode ? "Focus topics · round done" : "Round done"),
+    h("section", { class: "card today" }, h("div", { class: "eyebrow" }, "Round done"),
       h("h1", {}, right === Play.results.length ? "Perfeito!" : right >= Play.results.length * 0.7 ? "Muito bem!" : "Bora de novo!"),
       h("div", { class: "counts" }, h("div", {}, h("b", {}, `${right}/${Play.results.length}`), h("span", {}, "right first try")), h("div", {}, h("b", {}, pctText(masteryPct())), h("span", {}, "total mastery")), h("div", {}, h("b", {}, due + nl), h("span", {}, "left today"))),
       h("ul", { class: "sum-list" }, Play.results.map((r) => { const s = BYID[r.id]; return h("li", {}, h("span", { class: "m " + (r.ok ? "ok" : "no") }, r.ok ? "✓" : "✗"), h("span", { html: (r.ok ? "" : `<span class="note">got it on try ${r.tries} · </span>`) + markedHTML(s) })); })),
-      tx ? h("div", { style: "display:grid;gap:10px" }, h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap" }, h("span", { class: "note" }, topicLine(tx)), stateChip(tx.state)), topicMeter(tx.progress, tx.state),
-          h("button", { class: "btn primary big", type: "button", onclick: startRound }, "More of this topic"), h("a", { class: "btn", href: "#topics" }, "All topics"))
-      : planMode ? h("button", { class: "btn primary big", type: "button", onclick: startRound }, "More from my focus topics")
-      : starMode ? (starredIds().length ? h("button", { class: "btn primary big", type: "button", onclick: startRound }, "Practice the important ones again") : null)
-        : lessonN ? h("div", { style: "display:grid;gap:10px" }, h("button", { class: "btn primary big", type: "button", onclick: startRound }, `More from Day ${lessonN}`), h("a", { class: "btn", href: "#lesson-" + lessonN }, `Back to Day ${lessonN}`))
-        : due + nl ? h("button", { class: "btn primary big", type: "button", onclick: startRound }, "Next round") : h("p", { class: "note", style: "margin:0" }, "That's everything for today. Come back tomorrow for your reviews."),
+      due + nl ? h("button", { class: "btn primary big", type: "button", onclick: startRound }, "Next round")
+        : h("div", { style: "display:grid;gap:10px" }, h("p", { class: "note", style: "margin:0" }, "That's everything due today. Keep going with new ones, or come back tomorrow for your reviews."),
+            h("button", { class: "btn primary big", type: "button", onclick: () => { Play.extraNew = 10; startRound(); } }, "Keep going")),
       h("a", { class: "btn", href: "#home" }, "See my stats")));
   window.scrollTo(0, 0);
 }
@@ -2330,45 +2346,6 @@ function mixFocus(list, focus) {
   while (i < inF.length || j < other.length) { if ((out.length % every === 0 && i < inF.length) || j >= other.length) out.push(inF[i++]); else out.push(other[j++]); }
   return out;
 }
-/* A round of one topic.
-   - A concept: mostly new ones (never seen in any form: that's what it's judged on), up to 3 places for ones that are due
-     or that you missed, then anything else.
-   - Words: due and missed ones first, taking turns with new ones, then the ones still being learned.
-   New ones: sentences and drills taking turns, the exercises made for the topic first, then verbs you know, one drill per verb. */
-function topicRoundIds(id, n = 10) {
-  const t = today(), words = !!(TOPIC[id] && TOPIC[id].kind === "words"), bases = seenBases(S.c), known = knownVerbs();
-  const items = topicItems(id).filter((s) => !isBack(s.id)), c = (s) => S.c[s.id];
-  const due = items.filter((s) => c(s) && c(s)[1] <= t).sort((a, b) => c(a)[1] - c(b)[1]);
-  const missed = items.filter((s) => c(s) && c(s)[0] === 0 && c(s)[1] > t);
-  const byKnown = (a, b) => (b.t && b.t !== "cj" ? 1 : 0) - (a.t && a.t !== "cj" ? 1 : 0) || (known.has(verbOf(b)) ? 1 : 0) - (known.has(verbOf(a)) ? 1 : 0) || ORDER[a.id] - ORDER[b.id];
-  const turns = (list) => {
-    const a = list.filter((s) => s.t !== "cj").sort(byKnown), b = list.filter((s) => s.t === "cj").sort(byKnown).filter((s, i, all) => all.findIndex((x) => x.w.root === s.w.root) === i), out = [];
-    for (let i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) out.push(a[i]); if (b[i]) out.push(b[i]); }
-    return out;
-  };
-  const unseen = items.filter((s) => !c(s)), fresh = turns(unseen.filter((s) => !bases.has(s.src || s.id))), reused = turns(unseen.filter((s) => bases.has(s.src || s.id)));
-  const learning = items.filter((s) => c(s) && c(s)[0] > 0 && c(s)[0] < 4 && c(s)[1] > t).sort((a, b) => c(a)[0] - c(b)[0]);
-  const mastered = items.filter((s) => c(s) && c(s)[0] === 4 && c(s)[1] > t && c(s)[1] < NEVER_DAY).sort((a, b) => c(a)[1] - c(b)[1]);
-  const out = [], verbs = new Set(), back = [...due, ...missed];
-  const mixed = []; for (let i = 0; i < Math.max(missed.length, fresh.length); i++) { if (fresh[i]) mixed.push(fresh[i]); if (missed[i]) mixed.push(missed[i]); }
-  const order = words ? [...due, ...mixed, ...reused, ...learning, ...mastered]
-    : [...fresh.slice(0, n - Math.min(3, back.length)), ...back.slice(0, 3), ...fresh, ...back, ...reused, ...learning, ...mastered];
-  for (const s of order) {
-    if (out.length >= n) break;
-    if (s.t === "cj" && verbs.has(s.w.root)) continue;
-    if (s.t === "cj") verbs.add(s.w.root);
-    if (!out.includes(s.id)) out.push(s.id);
-  }
-  return out;
-}
-/* The plan's round: its focus topics in turn. */
-function planRoundIds() {
-  const focus = ((Plan.data && Plan.data.focus) || []).filter((id) => topicItems(id).length);
-  const lists = focus.map((id) => topicRoundIds(id, 10)), out = [];
-  for (let i = 0; out.length < 10 && lists.some((l) => i < l.length); i++) for (const l of lists) if (l[i] && !out.includes(l[i]) && out.length < 10) out.push(l[i]);
-  return out;
-}
-const practiceTopic = (id) => { Play.only = "topic:" + id; location.hash = "#play"; };
 
 /* ---------- the plan: written by Claude on Claude's computer (plan.json beside your answers), sent with every sync ---------- */
 const Plan = { data: null };
@@ -2383,7 +2360,7 @@ function renderPlanCard() {
   const focus = (p.focus || []).filter((id) => TOPIC[id]);
   const steps = (p.steps || []).slice(0, 8).map((st) => {
     const done = st.lesson ? lessonDone(st.lesson) : st.topic ? topicState(st.topic).state === "strong" : false;
-    const go = st.lesson ? h("a", { class: "btn small", href: "#lesson-" + st.lesson }, "Open") : st.topic && TOPIC[st.topic] ? h("button", { class: "btn small", type: "button", onclick: () => practiceTopic(st.topic) }, "Practice") : null;
+    const go = st.lesson ? h("a", { class: "btn small", href: "#lesson-" + st.lesson }, "Open") : null;
     return h("li", { class: done ? "done" : "" }, h("span", { class: "pcheck", html: done ? ICON.check : "" }), h("span", { class: "ptxt", html: lmdInline(String(st.text || "")) }), go);
   });
   return h("section", { class: "card plan" },
@@ -2392,11 +2369,10 @@ function renderPlanCard() {
     p.note ? lmdEl(String(p.note), "plan-note") : null,
     focus.length ? h("div", { class: "plan-focus" }, h("span", { class: "note" }, "Focus:"), focus.map((id) => {
       const x = topicState(id);
-      return h("button", { class: "tchip " + x.state, type: "button", title: `${TOPIC[id].name}: ${TOPIC_STATES[x.state]}`, onclick: () => practiceTopic(id) }, TOPIC[id].name);
+      return h("span", { class: "tchip " + x.state, title: `${TOPIC[id].name}: ${TOPIC_STATES[x.state]}` }, TOPIC[id].name);
     })) : null,
     steps.length ? h("ul", { class: "plan-steps" }, steps) : null,
-    focus.length ? h("button", { class: "btn primary", type: "button", onclick: () => { Play.only = "plan"; location.hash = "#play"; } }, "Practice my focus topics") : null,
-    h("p", { class: "note", style: "margin:0" }, (focus.length ? "About a third of your new sentences come from these topics. " : "") + (p.next ? `Claude checks your answers again around ${new Date(p.next + "T12:00:00").toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })}.` : "")));
+    h("p", { class: "note", style: "margin:0" }, (focus.length ? "Just press play: about a third of your new sentences, and extra drills, come from these topics. " : "") + (p.next ? `Claude checks your answers again around ${new Date(p.next + "T12:00:00").toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })}.` : "")));
 }
 
 /* ---------- topic stats: the headline on the home screen, and every topic under #topics ---------- */
@@ -2428,8 +2404,7 @@ function renderTopicsCard() {
   });
   const needs = all.filter((x) => x.state === "weak").sort((a, b) => a.level - b.level).slice(0, 4);
   const going = needs.length ? [] : all.filter((x) => x.state === "mid" || x.state === "new").sort((a, b) => (b.n1 || b.n) - (a.n1 || a.n)).slice(0, 3);
-  const rowSmall = (x) => h("li", { class: "trow-s" }, h("div", { class: "tname" }, h("b", {}, x.t.name), h("span", { class: "note" }, topicLine(x))),
-    h("button", { class: "btn small", type: "button", onclick: () => practiceTopic(x.t.id) }, "Practice"));
+  const rowSmall = (x) => h("li", { class: "trow-s" }, h("div", { class: "tname" }, h("b", {}, x.t.name), h("span", { class: "note" }, topicLine(x))), stateChip(x.state));
   return h("section", { class: "card topics-card" },
     h("div", { class: "mastery" }, ring, h("div", { style: "display:grid;gap:4px;min-width:0" },
       h("h2", {}, "Your topics"),
@@ -2457,13 +2432,11 @@ function renderTopicsPage(focusGroup) {
         kinds.length ? h("div", { class: "row", style: "gap:6px" }, h("span", { class: "note" }, "Your misses here:"), kinds.map(([k, n]) => h("span", { class: "chip kchip" }, `${MISTAKE_KINDS[k]} ×${n}`))) : null,
         misses.length ? h("ul", { class: "sum-list" }, misses.map((m) => { const q = BYID[m.id]; return q ? h("li", { style: "grid-template-columns:28px minmax(0,1fr)" }, h("span", { class: "m no" }, "✗"),
           h("span", {}, h("span", { html: markedHTML(q) }), h("span", { class: "note" }, m.a ? ` · you put ${m.a}` : " · didn't know"))) : null; })) : null,
-        h("div", { class: "row" },
-          h("button", { class: "btn primary small", type: "button", onclick: () => practiceTopic(t.id) }, x.state === "todo" ? "Start this topic" : "Practice"),
-          lessons.length ? lessons.map((d) => h("a", { class: "btn small", href: "#lesson-" + d }, `Day ${d}`)) : null),
+        lessons.length ? h("div", { class: "row" }, h("span", { class: "note" }, "Taught in:"), lessons.map((d) => h("a", { class: "btn small", href: "#lesson-" + d }, `Day ${d}`))) : null,
         h("p", { class: "note", style: "margin:0" }, `${x.size} questions in this topic; ${x.left} you haven't seen in any form yet.`))));
   };
   const head = h("section", { class: "card" }, h("div", { class: "eyebrow" }, "Topics"), h("h1", { style: "font-size:28px" }, "Everything you're learning"),
-    h("p", { class: "note", style: "margin:0" }, "Tap a topic to see how it's going, what you miss, and practice it on its own."),
+    h("p", { class: "note", style: "margin:0" }, "Tap a topic to see how it's going and what you miss. You don't pick what to practise: Play leans on whatever you're struggling with."),
     h("p", { class: "note", style: "margin:0" }, TOPICS_RULE),
     h("div", { class: "tcounts" }, ["weak", "mid", "new", "strong", "todo"].map((s2) => { const n = all.filter((x) => x.state === s2).length; return n ? h("span", { class: "tstate " + s2 }, `${n} ${TOPIC_STATES[s2].toLowerCase()}`) : null; })));
   const fams = TOPICS.groups.map((g) => {
@@ -2617,13 +2590,6 @@ function pinnedNew() {
   for (const [, v] of done) for (const id of v[4]) if (BYID[id] && !S.c[id] && !isBack(id) && !have.has(id)) { have.add(id); out.push(BYID[id]); }
   return out;
 }
-/* A lesson's round: its pinned sentences you haven't seen, its other new ones, then the ones you've seen, soonest due first. */
-function lessonRoundIds(n) {
-  const list = lessonSentences(n).filter((s) => !isBack(s.id)), pin = new Set((S.ld[n] && S.ld[n][4]) || []);
-  const fresh = list.filter((s) => !S.c[s.id]).sort((a, b) => pin.has(b.id) - pin.has(a.id));
-  const seen = list.filter((s) => S.c[s.id] && S.c[s.id][1] < NEVER_DAY).sort((a, b) => S.c[a.id][1] - S.c[b.id][1] || S.c[a.id][0] - S.c[b.id][0]);
-  return [...fresh, ...seen].map((s) => s.id);
-}
 function finishLesson(n) {
   const d = DAYS[n - 1], res = S.lx[n] || {};
   const pin = lessonSentences(n).filter((s) => !S.c[s.id] && !isBack(s.id)).slice(0, LESSON_PIN).map((s) => s.id);
@@ -2631,7 +2597,6 @@ function finishLesson(n) {
   save(); renderPill(); syncSoon();
   return pin.length;
 }
-const practiceLesson = (n) => { Play.only = "lesson:" + n; location.hash = "#play"; };
 
 /* Markdown subset used by the course: **Portuguese** (tap to hear), *Spanish*, paragraphs, "- " bullets. */
 function lmd(src) {
@@ -2867,6 +2832,7 @@ function renderLesson(n) {
   const w = COURSE.weeks[Math.ceil(n / 7) - 1], sections = [];
   const sec = (id, title, small, ...kids) => { sections.push({ id, title }); return h("section", { class: "lsec", id: "l-" + id }, h("h2", {}, h("span", { class: "num" }, sections.length), title, small ? h("small", {}, small) : null), ...kids); };
   const head = h("div", { class: "day-head" },
+    Play.resumeAt != null ? h("a", { class: "btn primary", href: "#play", style: "justify-self:start" }, "← Back to your round") : null,
     h("div", { class: "row", style: "justify-content:space-between" }, h("a", { href: "#lessons", class: "btn small" }, "← All days"),
       h("div", { class: "row" }, n > 1 ? h("a", { class: "btn small", href: "#lesson-" + (n - 1) }, "Day " + (n - 1)) : null, n < 28 ? h("a", { class: "btn small", href: "#lesson-" + (n + 1) }, "Day " + (n + 1) + " →") : null)),
     h("div", { class: "meta" }, h("span", {}, `Day ${n} of 28`), h("span", {}, `Week ${w.week}`), h("span", {}, KIND[d.kind]), h("span", {}, `About ${d.minutes} min`), lessonDone(n) ? h("span", { style: "color:var(--good);font-weight:700" }, "Done") : null),
@@ -2897,14 +2863,13 @@ function renderLesson(n) {
   const pinLeft = lessonDone(n) ? ((S.ld[n] && S.ld[n][4]) || []).filter((id) => BYID[id] && !S.c[id] && !isBack(id)).length : 0;
   if (sents.length) parts.push(sec("sentences", "Sentences", `${sents.length} in Mil Frases`, h("div", { class: "lpanel" },
     h("p", { style: "margin:0" }, `${sents.length} of your sentences practise ${d.kind === "checkpoint" ? "this week" : "this lesson"}: ${sents.length - fresh} seen, ${fresh} new.`),
-    lessonDone(n) && pinLeft ? h("p", { class: "note", style: "margin:0" }, `${pinLeft} of them come first in your rounds.`) : !lessonDone(n) ? h("p", { class: "note", style: "margin:0" }, `When you finish the day, up to ${LESSON_PIN} of the new ones come first in your rounds.`) : null,
-    h("button", { class: "btn", type: "button", onclick: () => practiceLesson(n) }, "Practice 10 of them now"))));
+    lessonDone(n) && pinLeft ? h("p", { class: "note", style: "margin:0" }, `${pinLeft} of them come first in your rounds.`) : !lessonDone(n) ? h("p", { class: "note", style: "margin:0" }, `When you finish the day, up to ${LESSON_PIN} of the new ones come first in your rounds.`) : null)));
   const isDone = lessonDone(n);
   const finish = h("section", { class: "lfinish", id: "l-finish" },
     h("h2", {}, isDone ? `Day ${n} is done` : `Finish Day ${n}`),
     h("p", { class: "note", style: "margin:0" }, isDone ? (pinLeft ? `${pinLeft} sentences from this lesson are next in your rounds.` : "You can redo anything above. Your first-try scores stay.") : "Mark the day done. Its sentences then come up next in your rounds. Do it even if some exercises were hard: the sentences bring them back."),
     h("div", { class: "row" },
-      isDone ? (pinLeft || sents.length ? h("button", { class: "btn primary", type: "button", onclick: () => practiceLesson(n) }, "Practice its sentences now") : null)
+      isDone ? h("a", { class: "btn primary", href: "#play" }, "Start a round")
         : h("button", { class: "btn primary", type: "button", onclick: () => {
             const k = finishLesson(n);
             toast(`Day ${n} done!${k ? ` ${k} of its sentences come next.` : ""}`);
@@ -2919,9 +2884,14 @@ function renderLesson(n) {
 /* ---------- routing ---------- */
 function route() {
   renderPill();
-  if (location.hash !== "#play") Play.only = null;
   if (!SENT.length) return;
-  if (location.hash === "#play") startRound();
+  if (location.hash === "#play") {
+    // Back from the lesson a wrong answer linked to: carry on with the same round, at the next question.
+    if (Play.resumeAt != null && Play.queue.length && !Play.done) {
+      const i = Play.resumeAt; Play.resumeAt = null;
+      if (i < Play.queue.length) { Play.idx = i; renderQuestion(); window.scrollTo(0, 0); } else renderSummary();
+    } else { Play.resumeAt = null; startRound(); }
+  }
   else if (location.hash === "#sentences") { renderSentences(); window.scrollTo(0, 0); }
   else if (location.hash === "#lessons") { renderLessons(); window.scrollTo(0, 0); }
   else if (/^#topics(-[a-z]+)?$/.test(location.hash)) { window.scrollTo(0, 0); renderTopicsPage(location.hash.slice(8)); }
@@ -2931,7 +2901,7 @@ function route() {
 window.addEventListener("hashchange", route);
 
 /* Testing on this computer only (never on the published app): the state, for the browser's console. */
-if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) window.__mil = { get Play() { return Play; }, get S() { return S; }, BYID, get GEN() { return GEN; }, get Plan() { return Plan; }, myTopicStats, topicState, setPlan, route, practiceTopic };
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) window.__mil = { get Play() { return Play; }, get S() { return S; }, BYID, get GEN() { return GEN; }, get Plan() { return Plan; }, myTopicStats, topicState, setPlan, route };
 
 /* ---------- boot ---------- */
 fetch("sentences.json", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((list) => {

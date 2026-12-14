@@ -113,21 +113,27 @@ function topicsFor(s) {
 
 const count = {};
 for (const s of S) { const g = topicsFor(s); delete s.g; if (g.length) s.g = g; for (const x of g) count[x] = (count[x] || 0) + 1; }
-// The new task types (two blanks, translations, changes) go in right after the third ordinary sentence of their main topic,
-// so each comes up once you've met that topic a little (or, for a topic with no ordinary sentences, among its level).
+// The new task types (two blanks, translations, changes) are spread through the list so they come up once you've met their
+// topic a little, and never in a clump: a topic's tasks go after its 3rd, 5th, 7th… ordinary sentence when it has enough of
+// them; otherwise they're spaced evenly from its 3rd ordinary sentence (or, with fewer, its first or its level's 60th
+// sentence, whichever comes first) to the end.
 {
-  const plain = S.filter((s) => !s.t), tasks = S.filter((s) => s.t), after = new Map();
-  for (const t of tasks) {
-    const main = (t.gx || t.g || [])[0];
-    let at = -1, n = 0;
-    for (let i = 0; i < plain.length; i++) if ((plain[i].g || []).includes(main)) { at = i; if (++n === 3) break; }
-    if (at < 0) { let k = 0; for (let i = 0; i < plain.length; i++) if (plain[i].level === t.level && ++k === 60) { at = i; break; } }
-    if (at < 0) at = plain.length - 1;
-    if (!after.has(at)) after.set(at, []);
-    after.get(at).push(t);
+  const plain = S.filter((s) => !s.t), tasks = S.filter((s) => s.t), after = new Map(), byTopic = new Map();
+  for (const t of tasks.sort((a, b) => a.id.localeCompare(b.id))) { const main = (t.gx || t.g || [])[0]; if (!byTopic.has(main)) byTopic.set(main, []); byTopic.get(main).push(t); }
+  for (const [main, list] of byTopic) {
+    const spots = []; plain.forEach((s, i) => { if ((s.g || []).includes(main)) spots.push(i); });
+    const enough = spots.length >= 2 + 2 * list.length;
+    let levelStart = 0; { let n = 0; for (let i = 0; i < plain.length; i++) if (plain[i].level === list[0].level && ++n === 60) { levelStart = i; break; } }
+    const start = spots.length >= 3 ? spots[2] : Math.min(spots.length ? spots[0] : Infinity, levelStart);
+    const end = plain.length - 1;
+    list.forEach((t, k) => {
+      const at = enough ? spots[2 + 2 * k] : Math.round(start + ((end - start) * k) / list.length);
+      if (!after.has(at)) after.set(at, []);
+      after.get(at).push(t);
+    });
   }
   const order = [];
-  plain.forEach((s, i) => { order.push(s); for (const t of (after.get(i) || []).sort((a, b) => a.id.localeCompare(b.id))) order.push(t); });
+  plain.forEach((s, i) => { order.push(s); for (const t of after.get(i) || []) order.push(t); });
   S.splice(0, S.length, ...order);
 }
 const none = S.filter((s) => !s.g);
