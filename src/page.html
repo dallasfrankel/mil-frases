@@ -1551,9 +1551,10 @@ function renderQuestion() {
   } else if (task === "two") {
     const [a1, w1, rest] = splitSentence(s.pt, s.cloze), [a2, w2, a3] = splitSentence(rest, s.cloze2);
     parts3 = [a1, w1, a2, w2, a3];
-    input = h("input", Object.assign({}, inputAttrs, { class: "ans-inp", id: "answer", enterkeyhint: "next", "aria-label": "First missing word" + (s.hint ? ` (${s.hint})` : ""), style: `width:${Math.max(4, w1.length + 2)}ch` }));
-    input2 = h("input", Object.assign({}, inputAttrs, { class: "ans-inp", id: "answer2", enterkeyhint: "done", "aria-label": "Second missing word" + (s.hint2 ? ` (${s.hint2})` : ""), style: `width:${Math.max(4, w2.length + 2)}ch` }));
-    sentence = h("div", { class: "sentence", lang: "pt-BR" }, a1, slotEl(input, s.hint), a2, slotEl(input2, s.hint2), a3);
+    // No hints before you answer (the user, 2026-12-14): the explanation afterwards says what each blank was.
+    input = h("input", Object.assign({}, inputAttrs, { class: "ans-inp", id: "answer", enterkeyhint: "next", "aria-label": "First missing word", style: `width:${Math.max(4, w1.length + 2)}ch` }));
+    input2 = h("input", Object.assign({}, inputAttrs, { class: "ans-inp", id: "answer2", enterkeyhint: "done", "aria-label": "Second missing word", style: `width:${Math.max(4, w2.length + 2)}ch` }));
+    sentence = h("div", { class: "sentence", lang: "pt-BR" }, a1, input, a2, input2, a3);
     en = enText(s.en);
   } else {
     if (typing) {
@@ -1562,7 +1563,8 @@ function renderQuestion() {
     } else blankEl = h("span", { class: "blank", style: `width:${Math.max(4, word.length + 1)}ch` }, word);
     if (task === "tf") above = h("div", { class: "tf-box" }, h("div", { class: "task-ask" }, s.ask), h("div", { class: "tf-from", lang: "pt-BR" }, s.from), h("div", { class: "tf-arrow", "aria-hidden": "true" }, "↓"));
     if (task === "cj") above = h("div", { class: "task-ask" }, s.ask);
-    if (s.hint && input) blankEl = slotEl(input, s.hint);                    // drills and re-asked sentences: the hint under the box
+    // No hints before you answer (em + a, muy / mucho…): only a person drill shows its verb, which is the question itself.
+    if (s.hint && input && task === "cj") blankEl = slotEl(input, s.hint);
     if (task === "wd") {
       // A word card: the meaning is the prompt, you type the Portuguese (for a verb, its dictionary form).
       above = h("div", { class: "wd-box" }, h("div", { class: "task-ask" }, s.ask), h("div", { class: "sentence prompt", lang: "en" }, s.en));
