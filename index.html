@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="1cefa0bced">
+<meta name="mil-version" content="c0609b84d0">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -1027,7 +1027,8 @@ function renderHome() {
       h("div", {}, h("b", {}, due), h("span", {}, "to review")),
       h("div", {}, h("b", {}, nl), h("span", {}, "new today")),
       h("div", {}, h("b", {}, tl[0]), h("span", {}, "done today"))),
-    due + nl ? h("a", { class: "btn primary big", href: "#play" }, tl[0] ? "Keep going" : "Start a round of 10")
+    roundOpen() ? h("a", { class: "btn primary big", href: "#play" }, "Back to your round")
+      : due + nl ? h("a", { class: "btn primary big", href: "#play" }, tl[0] ? "Keep going" : "Start a round of 10")
       : h("div", { class: "row" }, h("button", { class: "btn primary big", type: "button", onclick: () => { Play.extraNew = 10; location.hash = "#play"; } }, "Learn 10 more new sentences")),
     h("p", { class: "note", style: "margin:0" }, `Get a sentence right 4 times in a row and it's mastered (a new one you get right the very first time is mastered at once). Reviews come back after ${daysText()} (half that for ★ important ones, a month at most). Misses repeat at the end of the round until you get them, come back later today (mixed in with new ones, at most half a round), then ${whenText(T().wrong)}. Change the timing in Settings.`));
   const installCard = OFFLINE_BUILD && installPrompt ? h("section", { class: "card" },
@@ -1355,6 +1356,37 @@ const answerMode = () => (ALLOW_PICK ? S.set.mode : "type");
 /* One way to practise: Play. The round is worked out for you (startRound): reviews, misses from earlier today, new
    sentences (your finished lessons' first, the plan's focus and anything you're struggling with mixed in), drills. */
 const Play = { queue: [], idx: 0, results: [], answered: false, extraNew: 0, cur: null, resumeAt: null };
+/* The round you're in is kept on this device (mil-round-v1) as you go, so a refresh, or the phone closing the app, takes you
+   back to the same sentence: unanswered (with the "one more try" note and what you typed, if you'd had one), or answered,
+   with its result. The answer itself was saved when you gave it, so showing it again changes nothing. Stopping the round
+   (✕, or leaving it other than for the lesson a wrong answer links to) forgets it; so does a new day, unless you were
+   playing in the last 3 hours. */
+const ROUND_KEY = "mil-round-v1";
+function saveRound() {
+  if (!Play.queue.length) return;
+  lsSet(ROUND_KEY, JSON.stringify({ at: Date.now(), day: today(), queue: Play.queue, idx: Play.idx, results: Play.results, outcomes: Play.outcomes,
+    shown: Play.answered ? Play.shown : null, near: Play.answered ? null : Play.near, resumeAt: Play.resumeAt, done: !!Play.done }));
+}
+function dropRound() { Play.restored = null; try { localStorage.removeItem(ROUND_KEY); } catch (e) {} }
+function restoreRound() {
+  let r = null; try { r = JSON.parse(lsGet(ROUND_KEY) || "null"); } catch (e) {}
+  const recent = r && (r.day === today() || Date.now() - r.at < 3 * 3600e3);
+  if (!recent || !Array.isArray(r.queue) || !r.queue.length || r.queue.some((q) => !BYID[q.id]) || !(r.idx < r.queue.length)
+    || (r.done && location.hash !== "#play")) { dropRound(); return; }
+  Object.assign(Play, { queue: r.queue, idx: r.idx, results: r.results || [], outcomes: r.outcomes || [], resumeAt: r.resumeAt ?? null, done: !!r.done, restored: r });
+}
+/* A round to go back to: after a refresh, or left for the lesson a wrong answer linked to. */
+const roundOpen = () => !!Play.queue.length && !Play.done && (Play.resumeAt != null || !!Play.restored);
+/* Back in the round after a refresh: the same sentence, as you left it. */
+function resumeRound(r) {
+  renderQuestion();
+  if (r.shown) finish(r.shown.ok, r.shown.info, r.shown);
+  else if (r.near) {
+    oneMoreTry(r.near.lbl, r.near.msg, r.near.vals || []);
+    ["#answer", "#answer2"].forEach((sel, i) => { const inp = $(sel); if (inp && r.near.vals?.[i] != null) inp.value = r.near.vals[i]; });
+  }
+  window.scrollTo(0, 0);
+}
 function startRound() {
   let ids;
   {
@@ -1427,7 +1459,7 @@ function splitSentence(pt, cloze, nth = 0) {
 }
 function renderQuestion() {
   const item = Play.queue[Play.idx], id = item.id, s = BYID[id], card = S.c[id];
-  Play.answered = false; Play.cur = s; Play.tries = 0; Play.ro?.disconnect(); Play.onStar = null;
+  Play.answered = false; Play.cur = s; Play.tries = 0; Play.near = null; Play.shown = null; Play.ro?.disconnect(); Play.onStar = null;
   const [pre, word, post] = splitSentence(s.pt, s.cloze, s.nth || 0);
   const mode = answerMode();
   const dots = h("div", { class: "dots", "aria-label": `Sentence ${Play.idx + 1} of ${Play.queue.length}` }, Play.queue.map((q, i) => h("i", { class: i < Play.idx ? (Play.outcomes[i] ? "ok" : "no") : i === Play.idx ? "cur" : q.retry ? "retry" : "" })));
@@ -1515,6 +1547,7 @@ function renderQuestion() {
   Play.els = { q, sentence, blankEl, controls, fb, en, word, pre, post, fillMeta, ruleEl, trBox, parts3 };
   $("#view").replaceChildren(bar, q, controls, fb);
   if (input) setTimeout(() => input.focus(), 30);
+  saveRound();
 }
 /* Back of the line, from the last choice in "Review in…" after you answer: out of this round and behind every other
    sentence, and on to the next one. Undo puts it back in line and, mid-round, shows it next. */
@@ -1527,7 +1560,7 @@ function sendToBack(id) {
     setBack(id, false);
     if (location.hash !== "#play" || Play.done) { toast("It's back in line."); return; }
     Play.queue.splice(Play.idx + (Play.answered ? 1 : 0), 0, { id, retry: false });
-    if (Play.answered) { const nb = $("#next"); if (nb) nb.textContent = "Next"; } else renderQuestion();
+    if (Play.answered) { const nb = $("#next"); if (nb) nb.textContent = "Next"; saveRound(); } else renderQuestion();
   };
   toastAction("Sent to the back of the line. It comes back after all the others.", "Undo", undo);
   if (wasAnswered) nextQuestion();
@@ -1920,6 +1953,13 @@ function checkSlot(value, accepted) {
   }
   return { ok, matched, accentNote, offBy, nearTarget, spanish };
 }
+/* One more try (a Spanish word, or a near miss): the note above the box. msg is HTML. Kept with the round, with what you
+   typed, so a refresh shows it again. */
+function oneMoreTry(lbl, msg, vals) {
+  Play.tries = 1; Play.near = { lbl, msg, vals };
+  Play.els.fb.replaceChildren(h("div", { class: "fb near" }, h("div", { class: "lbl" }, lbl), h("div", { html: msg })));
+  saveRound();
+}
 function answerTyped(value, gaveUp = false) {
   if (Play.answered) return;
   const s = Play.cur;
@@ -1930,10 +1970,9 @@ function answerTyped(value, gaveUp = false) {
   const choice = /\s\/\s/.test(s.hint || "");
   if (!gaveUp && !r.ok && Play.tries === 0 && (r.spanish || (r.offBy && !choice))) {
     recordAnswer(Object.assign({ id: s.id, a: value.trim(), ok: 0, k: r.spanish ? "spanish" : "near", m: "type" }, r.offBy ? { off: r.offBy } : {}));
-    Play.tries++;
     const toAlt = r.nearTarget && norm(r.nearTarget) !== norm(s.cloze);
     const title = r.spanish ? "That's Spanish!" : `So close${toAlt ? " to one of the right answers" : ""}: ${r.offBy} letter${r.offBy > 1 ? "s" : ""} off`;
-    Play.els.fb.replaceChildren(h("div", { class: "fb near" }, h("div", { class: "lbl" }, title), h("div", {}, r.spanish ? "What's the Portuguese? Try again." : "Fix it and check again.")));
+    oneMoreTry(title, r.spanish ? "What's the Portuguese? Try again." : "Fix it and check again.", [value]);
     const inp = $("#answer"); if (inp) { inp.focus(); inp.select(); }
     return;
   }
@@ -1949,9 +1988,8 @@ function answerTwo(v1, v2, gaveUp = false) {
   if (r && !(r[0].ok && r[1].ok) && Play.tries === 0 && r.filter((x) => !x.ok).every((x) => x.spanish || x.offBy)) {
     const spanish = r.some((x) => x.spanish);
     recordAnswer({ id: s.id, a: typed, ok: 0, k: spanish ? "spanish" : "near", m: "type" });
-    Play.tries++;
     const which = !r[0].ok && !r[1].ok ? "Fix both and check again." : !r[0].ok ? "Fix the first one and check again." : "Fix the second one and check again.";
-    Play.els.fb.replaceChildren(h("div", { class: "fb near" }, h("div", { class: "lbl" }, spanish ? "That's Spanish!" : "So close!"), h("div", {}, which)));
+    oneMoreTry(spanish ? "That's Spanish!" : "So close!", which, [v1, v2]);
     const inp = r[0].ok ? $("#answer2") : $("#answer"); if (inp) { inp.focus(); inp.select(); }
     return;
   }
@@ -1970,10 +2008,8 @@ function answerSentence(value, gaveUp = false) {
     const trap = trapWords(s, value), near = Math.min(...accepted.map((a) => lettersOff(squash(a), squash(value))));
     if (trap.length || near <= 2) {
       recordAnswer(Object.assign({ id: s.id, a: value.trim(), ok: 0, k: trap.length ? "spanish" : "near", m: "type" }, near <= 2 ? { off: near } : {}));
-      Play.tries++;
-      Play.els.fb.replaceChildren(h("div", { class: "fb near" },
-        h("div", { class: "lbl" }, trap.length ? "Careful: Spanish!" : `So close: ${near} letter${near > 1 ? "s" : ""} off`),
-        h("div", {}, trap.length ? h("span", {}, h("b", {}, trap[0]), " is the Spanish trap here. What's the Portuguese? Try again.") : "Fix it and check again.")));
+      oneMoreTry(trap.length ? "Careful: Spanish!" : `So close: ${near} letter${near > 1 ? "s" : ""} off`,
+        trap.length ? `<b>${esc(trap[0])}</b> is the Spanish trap here. What's the Portuguese? Try again.` : "Fix it and check again.", [value]);
       const inp = $("#answer"); if (inp) inp.focus();
       return;
     }
@@ -1997,21 +2033,31 @@ function answerChoice(o, grid) {
   [...grid.children].forEach((b) => { b.disabled = true; if (b.textContent === Play.cur.cloze) b.classList.add("right"); else if (b.textContent === o) b.classList.add("wrong"); });
   finish(ok, { picked: o });
 }
-function finish(ok, info) {
+/* Your answer: graded, saved and its result shown. again = the result shown again after a refresh (what the round kept,
+   Play.shown): the answer was saved when you gave it, so nothing is graded, saved or played twice. */
+function finish(ok, info, again) {
   Play.answered = true;
   const item = Play.queue[Play.idx], s = Play.cur, firstAttempt = !item.retry, firstSight = !info.secondTry;
   const graded = firstAttempt && !item.again;     // a second look the same day doesn't move the schedule
-  const before = { card: S.c[s.id] ? S.c[s.id].slice() : null, log: (S.log[dayKey(today())] || [0, 0, 0]).slice() };
-  // First sight: never shown before in any form. Concept topics are judged on these (topicStats).
-  const fresh = firstAttempt && !item.again && !baseSeen(s);
-  const res = graded ? grade(s.id, ok, firstSight) : null;
-  if (firstAttempt) Play.results.push({ id: s.id, ok, tries: 1 });
-  else { const r = Play.results.find((x) => x.id === s.id); if (r) r.tries++; }
-  Play.outcomes[Play.idx] = ok;
-  const rec = recordAnswer(Object.assign({ id: s.id, a: info.picked !== undefined ? info.picked : info.typed || "", ok: ok ? 1 : 0, k: !firstAttempt ? "retry" : item.again ? "again" : "first", m: info.picked !== undefined ? "choice" : "type" },
-    info.offBy ? { off: info.offBy } : {}, info.gaveUp ? { dk: 1 } : {}, firstAttempt && !item.again ? { fs: fresh ? 1 : 0 } : {}));
-  let requeued = null;   // reassigned when you mark it mastered by hand
-  if (!ok) { requeued = { id: s.id, retry: true }; Play.queue.push(requeued); }
+  let before, res, rec, requeued = null;          // requeued: its repeat at the end of the round (gone if you mark it mastered)
+  if (again) {
+    ({ before, res } = again);
+    rec = (Hist.days[dayKey(dayNum(again.rec[0]))] || []).find((x) => x.t === again.rec[0] && x.id === s.id && x.k === again.rec[1]) || null;
+    if (!ok) requeued = Play.queue.find((x, k) => k > Play.idx && x.id === s.id && x.retry) || null;
+  } else {
+    before = { card: S.c[s.id] ? S.c[s.id].slice() : null, log: (S.log[dayKey(today())] || [0, 0, 0]).slice() };
+    // First sight: never shown before in any form. Concept topics are judged on these (topicStats).
+    const fresh = firstAttempt && !item.again && !baseSeen(s);
+    res = graded ? grade(s.id, ok, firstSight) : null;
+    if (firstAttempt) Play.results.push({ id: s.id, ok, tries: 1 });
+    else { const r = Play.results.find((x) => x.id === s.id); if (r) r.tries++; }
+    Play.outcomes[Play.idx] = ok;
+    rec = recordAnswer(Object.assign({ id: s.id, a: info.picked !== undefined ? info.picked : info.typed || "", ok: ok ? 1 : 0, k: !firstAttempt ? "retry" : item.again ? "again" : "first", m: info.picked !== undefined ? "choice" : "type" },
+      info.offBy ? { off: info.offBy } : {}, info.gaveUp ? { dk: 1 } : {}, firstAttempt && !item.again ? { fs: fresh ? 1 : 0 } : {}));
+    if (!ok) { requeued = { id: s.id, retry: true }; Play.queue.push(requeued); }
+  }
+  Play.shown = again || { ok, info, before, res, rec: [rec.t, rec.k] };     // kept with the round, to show again after a refresh
+  saveRound();
   const { q, sentence, controls, fb, en, word, pre, post, fillMeta, ruleEl, trBox, parts3 } = Play.els;
   en?.classList.remove("hidden");
   if (ruleEl) ruleEl.style.visibility = "";
@@ -2022,7 +2068,7 @@ function finish(ok, info) {
   if (s.t === "two") {
     // Each blank green or red on its own; a right one shows the answer you used.
     const [a1, w1, a2, w2, a3] = parts3;
-    const slot = (i, w) => { const r = info.parts && info.parts[i], good = !!(r && r.ok); return h("span", { class: "filled " + (good ? "ok" : "no") }, good && r.matched && norm(r.matched) !== norm(w) ? caseLike(w, r.matched) : w); };
+    const slot = (i, w) => { const r = info.parts && info.parts[i], good = ok || !!(r && r.ok); return h("span", { class: "filled " + (good ? "ok" : "no") }, good && r && r.matched && norm(r.matched) !== norm(w) ? caseLike(w, r.matched) : w); };
     sentence.replaceChildren(a1, slot(0, w1), a2, slot(1, w2), a3);
     if (!ok && info.typed) sentence.append(" ", h("span", { class: "yours" }, info.typed));
   } else if (s.t === "tr") {
@@ -2049,13 +2095,14 @@ function finish(ok, info) {
     if (r.m === 4) return `100% mastered! Back ${back(r.due)}.`;
     return `${r.m * 25}% mastered · ${4 - r.m} more in a row to master it · back ${back(r.due)}`;
   };
-  const infoEl = h("div", { class: "next-info" }, nextInfo(res, ok));
+  const infoEl = h("div", { class: "next-info" }, again?.msg || nextInfo(res, ok));
   Play.onStar = (on) => {
     const c = S.c[s.id];
     if (!c) { infoEl.textContent = on ? "Marked important." : "No longer marked important."; return; }
     const when = c[1] >= NEVER_DAY ? "it won't come back (you set that by hand)." : c[7] === "manual" ? `back ${whenText(c[1] - today())}, as you set it by hand.` : null;
     infoEl.textContent = on ? (when ? "Marked important. " + when[0].toUpperCase() + when.slice(1) : `Marked important, so it comes back sooner: ${whenText(c[1] - today())}.`)
       : `No longer marked important. ${when ? when[0].toUpperCase() + when.slice(1) : `Back ${whenText(c[1] - today())}.`}`;
+    Play.shown.msg = infoEl.textContent; saveRound();
   };
   // Your own call on this sentence, like Clozemaster: not mastered, mastered, or when it comes back.
   const chipNot = h("button", { class: "chip-btn", type: "button" }, "↺ Not mastered");
@@ -2065,7 +2112,7 @@ function finish(ok, info) {
     h("option", { value: "back" }, "Back of the line (after all the others)"));
   // Not mastered: start counting again, but an answer you just got right counts as the first one in a row (25%, back after
   // the "right 1 time" wait). After a wrong answer it's 0%.
-  let notMine = false;
+  let notMine = !!again?.notMine;
   const notLevel = () => (Play.outcomes[Play.idx] ? 1 : 0);
   const paintSched = () => { const c = S.c[s.id]; chipNot.classList.toggle("on", !!c && (c[0] === 0 || (notMine && c[0] === notLevel()))); chipYes.classList.toggle("on", !!c && c[0] === 4); };
   const setMine = (m, days, msg) => {
@@ -2075,6 +2122,7 @@ function finish(ok, info) {
       requeued = null; nextBtn.textContent = nextLabel();
     }
     fillMeta(); paintSched(); infoEl.textContent = msg;
+    Object.assign(Play.shown, { msg, notMine }); saveRound();
   };
   chipNot.addEventListener("click", () => {
     whenSel.value = ""; notMine = true;
@@ -2102,7 +2150,7 @@ function finish(ok, info) {
     h("a", { class: "act", href: `https://forvo.com/word/${w}/#pt_br`, target: "_blank", rel: "noopener", title: `“${s.cloze}” said by native speakers` }, "Forvo ↗")));
   q.querySelector('[aria-label="Listen slowly"]')?.addEventListener("click", () => say(s.pt, true));
   // The result panel, pinned to the bottom of the screen: result, the answer, timing, Explain and Next.
-  const lbl = h("div", { class: "lbl" }, ok ? (info.accentNote ? "Certo! Watch the accents" : info.secondTry ? "Certo, on the second try!" : "Certo!") : "Errado");
+  const lbl = h("div", { class: "lbl" }, again?.ov ? "Counted as right" : ok ? (info.accentNote ? "Certo! Watch the accents" : info.secondTry ? "Certo, on the second try!" : "Certo!") : "Errado");
   const multi = s.t === "two" || s.t === "tr";
   const answerLine = !ok ? (s.t === "two" ? h("div", {}, "The answers: ", h("b", { class: "pt" }, s.cloze), " · ", h("b", { class: "pt" }, s.cloze2),
       (s.alts || []).length || (s.alts2 || []).length ? h("span", { class: "note" }, ` (also: ${[...(s.alts || []), ...(s.alts2 || [])].join(", ")})`) : null)
@@ -2113,8 +2161,10 @@ function finish(ok, info) {
   const kindLine = kind && kind !== "other" ? h("div", { class: "kind-line" }, MISTAKE_KINDS[kind]) : null;
   // Wrong: a link to the lesson that teaches it, when there's an appropriate one. You come back to this round, at the next question.
   const ln = !ok ? lessonFor(s, kind || "dk") : 0, lday = ln ? DAYS[ln - 1] : null;
-  const lessonLine = ln ? h("a", { class: "lesson-link", href: "#lesson-" + ln, onclick: () => { Play.resumeAt = Play.idx + 1; hush(); } },
-    h("span", {}, `Learn it: Day ${ln}`), lday ? h("span", { class: "note" }, ` · ${lday.title}`) : null, " →") : null;
+  const lessonLine = ln ? h("a", { class: "lesson-link", href: "#lesson-" + ln, onclick: () => { Play.resumeAt = Play.idx + 1; saveRound(); hush(); } },
+    h("span", {}, `Learn it: Day ${ln}`), h("span", { class: "note" }, lday ? ` · ${lday.title}` : ""), " →") : null;
+  // Right after a refresh the course may still be loading: its title comes in when it's there.
+  if (ln && !lday) loadCourse().then(() => { if (DAYS[ln - 1]) lessonLine.children[1].textContent = ` · ${DAYS[ln - 1].title}`; }).catch(() => {});
   // Right: which answer counted, and what else works here.
   const others = multi ? [] : [s.cloze, ...(s.alts || [])].filter((a) => norm(a) !== norm(info.matched || s.cloze));
   const altLine = !ok || multi ? null : usedAlt
@@ -2126,11 +2176,11 @@ function finish(ok, info) {
   const accentLine = pairNote ? h("div", {}, "Watch the accent: ", h("b", { class: "pt" }, pairNote[0][0]), ` means ${pairNote[0][1]}, `, h("b", { class: "pt" }, pairNote[1][0]), ` means ${pairNote[1][1]}.`) : null;
   const nearLine = !ok && info.offBy && info.nearTarget ? h("div", { class: "note" }, `You were ${info.offBy} letter${info.offBy > 1 ? "s" : ""} off `, h("b", { class: "pt" }, info.nearTarget),
     norm(info.nearTarget) !== norm(s.cloze) ? ", which also works here." : ".") : null;
-  const override = info.canOverride ? h("button", { class: "link-btn", type: "button", style: "justify-self:start", onclick: (e) => {
+  const override = info.canOverride && !again?.ov ? h("button", { class: "link-btn", type: "button", style: "justify-self:start", onclick: (e) => {
     // Your answer was right after all (a typo, or another word that fits): undo the miss.
     if (requeued) { const k = Play.queue.indexOf(requeued); if (k > Play.idx) Play.queue.splice(k, 1); }
     Play.outcomes[Play.idx] = true;
-    rec.ok = 1; rec.ov = 1; persistHist(dayKey(dayNum(rec.t)));
+    if (rec) { rec.ok = 1; rec.ov = 1; persistHist(dayKey(dayNum(rec.t))); }
     let r2 = null;
     if (graded) {
       if (before.card) S.c[s.id] = before.card; else delete S.c[s.id];
@@ -2141,6 +2191,7 @@ function finish(ok, info) {
     q.querySelectorAll(".filled.no, .filled-line.no").forEach((x) => x.classList.replace("no", "ok")); q.querySelector(".yours")?.remove(); q.querySelector(".tr-yours")?.remove();
     sheet.className = "sheet good"; lbl.textContent = "Counted as right"; answerLine?.remove(); nearLine?.remove(); kindLine?.remove(); lessonLine?.remove();
     infoEl.textContent = nextInfo(r2, true); nextBtn.textContent = nextLabel();
+    Object.assign(Play.shown, { ok: true, ov: 1, res: r2, msg: null }); saveRound();
     e.currentTarget.remove(); fillMeta(); renderPill();
     playSfx(r2 && r2.m === 4 && (!before.card || before.card[0] < 4) ? "mastered" : "right");
   } }, "My answer was right. Count it.") : null;
@@ -2169,9 +2220,9 @@ function finish(ok, info) {
   $("#view").append(sheet);
   Play.ro = new ResizeObserver(() => $("#view").style.setProperty("--sheet-h", sheet.offsetHeight + "px"));
   Play.ro.observe(sheet);
-  const sfx = ok ? (res && res.m === 4 && (!before.card || before.card[0] < 4) ? "mastered" : "right") : null;
+  const sfx = again ? null : ok ? (res && res.m === 4 && (!before.card || before.card[0] < 4) ? "mastered" : "right") : null;
   if (sfx) playSfx(sfx);
-  if (S.set.audio) { if (sfx && S.set.sounds !== false) setTimeout(() => { if (S.set.audio) say(s.pt); }, sfx === "mastered" ? 750 : 420); else say(s.pt); }
+  if (S.set.audio && !again) { if (sfx && S.set.sounds !== false) setTimeout(() => { if (S.set.audio) say(s.pt); }, sfx === "mastered" ? 750 : 420); else say(s.pt); }
   renderPill();
   // Focus Next (so Enter moves on) without scrolling the page.
   setTimeout(() => nextBtn.focus({ preventScroll: true }), 30);
@@ -2262,10 +2313,9 @@ function nextQuestion() {
   if (Play.idx + 1 < Play.queue.length) { Play.idx++; renderQuestion(); window.scrollTo(0, 0); }
   else renderSummary();
 }
-function renderSummary() {
-  Play.done = true;
-  playSfx("round");
-  if (OFFLINE_BUILD) syncNow("round");
+function renderSummary(again) {          // again: shown again after a refresh (no sound, nothing new to send)
+  Play.done = true; saveRound();
+  if (!again) { playSfx("round"); if (OFFLINE_BUILD) syncNow("round"); }
   const right = Play.results.filter((r) => r.ok).length;
   const due = toReview(), nl = Math.min(newLeftToday(), newPool().length);
   $("#view").replaceChildren(
@@ -2856,7 +2906,7 @@ function renderLesson(n) {
   const w = COURSE.weeks[Math.ceil(n / 7) - 1], sections = [];
   const sec = (id, title, small, ...kids) => { sections.push({ id, title }); return h("section", { class: "lsec", id: "l-" + id }, h("h2", {}, h("span", { class: "num" }, sections.length), title, small ? h("small", {}, small) : null), ...kids); };
   const head = h("div", { class: "day-head" },
-    Play.resumeAt != null ? h("a", { class: "btn primary", href: "#play", style: "justify-self:start" }, "← Back to your round") : null,
+    roundOpen() ? h("a", { class: "btn primary", href: "#play", style: "justify-self:start" }, "← Back to your round") : null,
     h("div", { class: "row", style: "justify-content:space-between" }, h("a", { href: "#lessons", class: "btn small" }, "← All days"),
       h("div", { class: "row" }, n > 1 ? h("a", { class: "btn small", href: "#lesson-" + (n - 1) }, "Day " + (n - 1)) : null, n < 28 ? h("a", { class: "btn small", href: "#lesson-" + (n + 1) }, "Day " + (n + 1) + " →") : null)),
     h("div", { class: "meta" }, h("span", {}, `Day ${n} of 28`), h("span", {}, `Week ${w.week}`), h("span", {}, KIND[d.kind]), h("span", {}, `About ${d.minutes} min`), lessonDone(n) ? h("span", { style: "color:var(--good);font-weight:700" }, "Done") : null),
@@ -2910,11 +2960,14 @@ function route() {
   renderPill();
   if (!SENT.length) return;
   if (location.hash === "#play") {
-    // Back from the lesson a wrong answer linked to: carry on with the same round, at the next question.
+    // The round you were in: back from the lesson a wrong answer linked to, at the next question; after a refresh (or the
+    // phone closing the app), at the same sentence, as you left it. Otherwise a new round.
+    const back = Play.restored; Play.restored = null;
     if (Play.resumeAt != null && Play.queue.length && !Play.done) {
       const i = Play.resumeAt; Play.resumeAt = null;
       if (i < Play.queue.length) { Play.idx = i; renderQuestion(); window.scrollTo(0, 0); } else renderSummary();
-    } else { Play.resumeAt = null; startRound(); }
+    } else if (back && Play.queue.length) { if (Play.done) renderSummary(true); else resumeRound(back); }
+    else { Play.resumeAt = null; startRound(); }
   }
   else if (location.hash === "#sentences") { renderSentences(); window.scrollTo(0, 0); }
   else if (location.hash === "#lessons") { renderLessons(); window.scrollTo(0, 0); }
@@ -2922,7 +2975,11 @@ function route() {
   else if (/^#lesson-\d+$/.test(location.hash)) { hush(); renderLesson(+location.hash.slice(8)); window.scrollTo(0, 0); }
   else { renderHome(); window.scrollTo(0, 0); }
 }
-window.addEventListener("hashchange", route);
+window.addEventListener("hashchange", (e) => {
+  // Leaving a round (✕, Back, or anywhere but the lesson a wrong answer linked to) ends it: Play starts a new one.
+  if (/#play$/.test(e.oldURL || "") && location.hash !== "#play" && Play.resumeAt == null) dropRound();
+  route();
+});
 
 /* Testing on this computer only (never on the published app): the state, for the browser's console. */
 if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) window.__mil = { get Play() { return Play; }, get S() { return S; }, BYID, get GEN() { return GEN; }, get Plan() { return Plan; }, myTopicStats, topicState, setPlan, route };
@@ -2932,7 +2989,8 @@ fetch("sentences.json", { cache: "no-cache" }).then((r) => { if (!r.ok) throw ne
   SENT = list; list.forEach((s, i) => { BYID[s.id] = s; ORDER[s.id] = i; });
   GEN = generatedItems(list); GEN.forEach((s, i) => { BYID[s.id] = s; ORDER[s.id] = list.length + i; });
   for (const s of [...list, ...GEN]) (BASES[s.src || s.id] = BASES[s.src || s.id] || []).push(s.id);
-  route();
+  restoreRound();
+  if (location.hash === "#play") loadTopics().catch(() => {}).then(() => route()); else route();
   loadTopics().then(() => { if (!location.hash || location.hash === "#home" || location.hash === "#topics") route(); }).catch(() => {});
   loadCourse().then(() => { if (!location.hash || location.hash === "#home") renderHome(); }).catch(() => {});
   if (OFFLINE_BUILD) setTimeout(() => syncNow("open"), 800);
