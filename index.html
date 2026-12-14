@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="01a7b9630c">
+<meta name="mil-version" content="0fcd7947c6">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -3171,17 +3171,47 @@ function trLoad(onFile) {
   Tr.loading.catch(() => { Tr.loading = null; });
   return Tr.loading;
 }
+/* Typed without accents (voce, nao, amanha), the model doesn't know the word and copies it. Put the accents back first, from
+   the app's own Portuguese: a word whose accented form is far more common than the plain one (voce → você). Words that are
+   different words with and without accents (nos/nós, da/dá, a/à…) stay as typed; e → é only where it can't be "and". */
+let TR_ACCENTS = null;
+const TR_KEEP = new Set("nos a as da das do por pais e se pode mas sabia secretaria camelo pelo pela para pre".split(" "));
+function trAccentMap() {
+  if (TR_ACCENTS) return TR_ACCENTS;
+  const counts = {}, plain = (w) => w.normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const add = (t) => { for (const m of String(t || "").toLowerCase().normalize("NFC").matchAll(/\p{L}+/gu)) { const k = plain(m[0]); (counts[k] = counts[k] || {})[m[0]] = (counts[k][m[0]] || 0) + 1; } };
+  for (const s of SENT) { add(s.pt); for (const a of s.alts || []) add(a); if (s.w) { add(s.w.root); (s.w.forms || []).forEach(add); } }
+  for (const d of DAYS) for (const v of d.vocab || []) add(v.pt);
+  TR_ACCENTS = {};
+  for (const [k, f] of Object.entries(counts)) { const best = Object.entries(f).sort((a, b) => b[1] - a[1])[0][0]; if (best !== k && !TR_KEEP.has(k) && (f[k] || 0) * 3 < f[best]) TR_ACCENTS[k] = best; }
+  return TR_ACCENTS;
+}
+function trAccents(text) {
+  const map = trAccentMap(), toks = [...text.matchAll(/\p{L}+/gu)];
+  let out = "", at = 0;
+  toks.forEach((m, i) => {
+    const w = m[0], low = w.toLowerCase(), prev = i ? toks[i - 1][0].toLowerCase() : "", next = toks[i + 1] ? toks[i + 1][0].toLowerCase() : "";
+    let fix = low === w.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase() ? map[low] : null;
+    // é: after a subject (você e…, isso e…, o que e…), at the start (E verdade?) or at the end (O que e?), but not "e aí"
+    if (low === "e" && (/^(voce|você|ele|ela|isso|isto|aquilo|que|quem|qual|onde|como|quanto|tudo|nada|ninguem|ninguém|aqui|hoje|ja|já)$/.test(prev) || ((!prev || /[.!?]\s*$/.test(text.slice(0, m.index))) && !/^(ai|aí|depois|entao|então)$/.test(next)) || (!next && prev))) fix = "é";
+    if (fix && w[0] !== w[0].toLowerCase()) fix = fix[0].toUpperCase() + fix.slice(1);
+    out += text.slice(at, m.index) + (fix || w); at = m.index + w.length;
+  });
+  return out + text.slice(at);
+}
 function renderTranslate() {
   const view = $("#view");
   const box = h("textarea", { class: "tr-inp", lang: "pt-BR", rows: 3, placeholder: "Digite em português…", "aria-label": "Portuguese to translate", autocapitalize: "sentences", spellcheck: "false" });
   box.value = Tr.text;
   const out = h("div", { class: "trans-out wait", lang: "en", "aria-live": "polite" });
+  const readAs = h("p", { class: "note", style: "margin:0", hidden: true });
   const status = h("p", { class: "note", style: "margin:0" });
   const dl = h("button", { class: "btn primary", type: "button", hidden: true }, `Download the translator (about ${TR_MB} MB, once)`);
-  const hear = h("button", { class: "icon-btn", type: "button", title: "Hear it", "aria-label": "Hear the Portuguese", html: ICON.speaker, onclick: () => { if (norm(box.value)) say(box.value); } });
+  const hear = h("button", { class: "icon-btn", type: "button", title: "Hear it", "aria-label": "Hear the Portuguese", html: ICON.speaker, onclick: () => { if (norm(box.value)) say(trAccents(box.value)); } });
   let seq = 0;
   const run = async () => {
-    const text = box.value.trim(); Tr.text = box.value;
+    const typed = box.value.trim(), text = trAccents(typed); Tr.text = box.value;
+    readAs.hidden = !text || text === typed; readAs.replaceChildren("Read as: ", h("b", { lang: "pt-BR" }, text));
     if (!text) { out.textContent = Tr.engine ? "The English shows here." : ""; out.className = "trans-out wait"; return; }
     if (!Tr.engine) return;
     const my = ++seq; out.className = "trans-out wait"; if (!out.textContent || out.textContent === "The English shows here.") out.textContent = "…";
@@ -3200,7 +3230,7 @@ function renderTranslate() {
     h("section", { class: "card", style: "display:grid;gap:12px" },
       h("div", { class: "eyebrow" }, "Translate"), h("h1", { style: "font-size:26px" }, "What does it mean?"),
       h("p", { class: "note", style: "margin:0" }, "Type anything in Portuguese and see it in English. It runs on your phone, so it works with no internet."),
-      h("div", { class: "tr-box" }, box, h("div", { class: "row", style: "justify-content:space-between;align-items:center" }, h("span", { class: "eyebrow" }, "English"), hear), out),
+      h("div", { class: "tr-box" }, box, readAs, h("div", { class: "row", style: "justify-content:space-between;align-items:center" }, h("span", { class: "eyebrow" }, "English"), hear), out),
       dl, status)));
   if (Tr.engine) { status.textContent = "Works with no internet."; run(); if (!box.value) out.textContent = "The English shows here."; }
   else trDownloaded().then((have) => { if (have || Tr.loading) start(); else { dl.hidden = false; status.textContent = "The first time, it downloads the translator; after that it works offline."; } });
