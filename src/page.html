@@ -1,0 +1,1062 @@
+
+<title>Mil Frases</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one phone-width column. Home = today's card, then stats; Play = one sentence card at a time. */
+:root {
+  --bg: #F3F7F5;
+  --card: #FFFFFF;
+  --ink: #10211B;
+  --muted: #56675F;
+  --line: #D5E1DB;
+  --accent: #0B7A57;      /* mata green: Portuguese, primary actions */
+  --accent-ink: #FFFFFF;
+  --accent-soft: #E1F2EA;
+  --sun: #E9A800;         /* ipê yellow: highlights, the blank */
+  --sun-soft: #FDF3D3;
+  --sea: #1C5A9E;         /* English / Spanish side */
+  --good: #18804A; --good-soft: #E3F4E9;
+  --bad: #BF3B26;  --bad-soft: #FBE7E2;
+  /* mastery ramp: one hue, light → dark as mastery grows */
+  --m0: #CFE9DC; --m1: #9ED3B8; --m2: #63B994; --m3: #2F9A6F; --m4: #0B6E4E; --mu: #E3EAE6;
+  --font-display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0C1512; --card: #13201B; --ink: #E4EEE9; --muted: #9AAEA5; --line: #263731;
+    --accent: #3CC48F; --accent-ink: #06140F; --accent-soft: #173A2D;
+    --sun: #F4C343; --sun-soft: #3A3115; --sea: #8DB8F2;
+    --good: #4CCB83; --good-soft: #173A27; --bad: #F08872; --bad-soft: #3D1E18;
+    --m0: #1D3A2F; --m1: #23573F; --m2: #2E7A57; --m3: #3FA676; --m4: #6FD6A6; --mu: #22302B;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0C1512; --card: #13201B; --ink: #E4EEE9; --muted: #9AAEA5; --line: #263731;
+  --accent: #3CC48F; --accent-ink: #06140F; --accent-soft: #173A2D;
+  --sun: #F4C343; --sun-soft: #3A3115; --sea: #8DB8F2;
+  --good: #4CCB83; --good-soft: #173A27; --bad: #F08872; --bad-soft: #3D1E18;
+  --m0: #1D3A2F; --m1: #23573F; --m2: #2E7A57; --m3: #3FA676; --m4: #6FD6A6; --mu: #22302B;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { background: var(--bg); }
+body { color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5; -webkit-tap-highlight-color: transparent; }
+button, input, select { font: inherit; color: inherit; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; margin: 0; text-wrap: balance; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--card); }
+
+.col { max-width: 560px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* App bar */
+claude-header.appbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 8; display: flex; align-items: center; gap: 10px; min-height: 52px; background: var(--card); border-bottom: 1px solid var(--line); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); --claude-height: 32px; --claude-radius: 999px; --claude-font-family: var(--font-body); }
+.brand { display: flex; align-items: baseline; gap: 6px; text-decoration: none; color: var(--ink); font-family: var(--font-display); font-weight: 800; font-size: 20px; letter-spacing: -.01em; }
+.brand .mil { color: var(--accent); }
+.appbar .grow { flex: 1; }
+.pill { font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pill b { color: var(--ink); }
+
+.view { padding-block: 16px 64px; display: grid; gap: 18px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.note { font-size: 13px; color: var(--muted); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.btn { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 10px 18px; cursor: pointer; font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; color: var(--ink); min-height: 44px; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.big { width: 100%; font-size: 18px; min-height: 54px; }
+.btn.small { padding: 6px 12px; font-size: 13px; min-height: 34px; }
+.btn[disabled] { opacity: .5; cursor: default; }
+.icon-btn { border: 1px solid var(--line); background: var(--card); border-radius: 999px; width: 38px; height: 38px; display: inline-grid; place-items: center; cursor: pointer; flex: none; color: var(--accent); padding: 0; }
+.icon-btn svg { width: 16px; height: 16px; }
+.audio-off .play-only { display: none !important; }
+
+/* Today */
+.today h1 { font-size: 30px; font-weight: 800; letter-spacing: -.015em; }
+.today .counts { display: flex; gap: 18px; flex-wrap: wrap; }
+.today .counts div { display: grid; }
+.today .counts b { font-family: var(--font-display); font-size: 28px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.today .counts span { font-size: 13px; color: var(--muted); }
+
+/* Stats */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: grid; gap: 2px; min-width: 0; }
+.tile b { font-family: var(--font-display); font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.tile span { font-size: 12px; color: var(--muted); }
+.mastery { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 16px; align-items: center; }
+.ring { position: relative; width: 112px; height: 112px; }
+.ring svg { width: 112px; height: 112px; transform: rotate(-90deg); }
+.ring .v { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.ring .v b { font-family: var(--font-display); font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.ring .v span { font-size: 11px; color: var(--muted); }
+.mastery h2 { font-size: 20px; }
+.stack { display: flex; gap: 2px; height: 14px; border-radius: 4px; overflow: hidden; background: var(--card); }
+.stack i { display: block; height: 100%; min-width: 0; }
+.legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; font-size: 13px; color: var(--muted); }
+.legend span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.legend b { color: var(--ink); font-variant-numeric: tabular-nums; margin-left: auto; font-weight: 600; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart .ax { fill: var(--muted); font-size: 11px; font-family: var(--font-body); }
+.chart .ax.today { fill: var(--ink); font-weight: 700; }
+.chart .val { fill: var(--ink); font-size: 12px; font-weight: 700; font-family: var(--font-body); }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .bar { fill: var(--accent); }
+.chart .hit { fill: transparent; cursor: pointer; }
+.chart .hit:hover + .bar, .chart .bar.on { fill: color-mix(in srgb, var(--accent) 75%, var(--ink)); }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 12px; padding: 6px 9px; border-radius: 8px; white-space: nowrap; transform: translate(-50%, -100%); z-index: 3; }
+.meter { height: 8px; background: var(--mu); border-radius: 4px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.lvl { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 14px; }
+.lvl b { font-family: var(--font-display); }
+.lvl span { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+details.table summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; color: var(--muted); font-weight: 600; }
+
+/* Settings */
+.set { display: grid; gap: 10px; }
+.set label { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; }
+.set select { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 6px 8px; max-width: 60%; }
+.set input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
+.days-in { width: 76px; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 6px 8px; font-variant-numeric: tabular-nums; text-align: right; flex: none; }
+
+/* Play */
+.playbar { display: flex; align-items: center; gap: 10px; }
+.dots { display: flex; gap: 4px; flex: 1; }
+.dots i { flex: 1; height: 10px; border-radius: 4px; background: var(--line); }
+.dots i.ok { background: var(--good); }
+.dots i.no { background: var(--bad); }
+.dots i.cur { background: var(--sun); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--card); }
+.seg button { border: none; background: none; padding: 5px 11px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
+.seg button.on { background: var(--accent); color: var(--accent-ink); }
+.stage { display: grid; gap: 16px; justify-items: center; text-align: center; padding-block: 14px 2px; min-width: 0; }
+.q-meta { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 12px; color: var(--muted); }
+.chip { font-size: 11px; letter-spacing: .06em; font-weight: 700; text-transform: uppercase; border-radius: 4px; padding: 1px 6px; background: var(--accent-soft); color: var(--accent); }
+.chip.new { background: var(--sun-soft); color: var(--ink); }
+.chip.again { background: var(--bad-soft); color: var(--bad); }
+.dots i.retry { background: var(--bad-soft); }
+.pips { display: inline-flex; gap: 6px; }
+.pips i { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); display: inline-grid; place-items: center; color: transparent; }
+.pips i svg { width: 14px; height: 14px; }
+.pips i.f { border-color: var(--accent); color: var(--accent); }
+.en { color: var(--muted); font-size: 17px; }
+.en.hidden { filter: blur(6px); cursor: pointer; user-select: none; }
+.sentence { font-family: var(--font-display); font-size: 28px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.blank { display: inline-block; min-width: 3ch; border-bottom: 3px solid var(--sun); color: transparent; }
+.ans-inp { font-family: var(--font-display); font-size: 28px; font-weight: 700; color: var(--accent); border: none; border-bottom: 3px solid var(--sun); background: var(--sun-soft); border-radius: 6px 6px 0 0; padding: 0 6px; max-width: 100%; text-align: center; }
+.ans-inp:focus { outline: none; border-bottom-color: var(--accent); }
+.filled { border-radius: 6px; padding: 0 5px; font-weight: 700; }
+.filled.ok { background: var(--good-soft); color: var(--good); }
+.filled.no { background: var(--bad-soft); color: var(--bad); }
+.yours { text-decoration: line-through; color: var(--bad); font-size: 15px; font-family: var(--font-body); }
+.accents { display: flex; gap: 6px; flex-wrap: wrap; }
+.accents button { min-width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); cursor: pointer; font-size: 17px; font-weight: 600; }
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.choices button { min-height: 52px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); cursor: pointer; font-size: 17px; font-weight: 600; padding: 8px; overflow-wrap: anywhere; }
+.choices button:hover:not([disabled]) { border-color: var(--accent); }
+.choices button.right { background: var(--good-soft); border-color: var(--good); color: var(--good); }
+.choices button.wrong { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+.fb { border-radius: 10px; padding: 12px; display: grid; gap: 6px; font-size: 15px; }
+.fb.good { background: var(--good-soft); }
+.fb.bad { background: var(--bad-soft); }
+.fb.near { background: var(--sun-soft); }
+.fb-wrap { display: grid; gap: 12px; }
+.fb .lbl { font-weight: 800; font-family: var(--font-display); font-size: 18px; }
+.whyline { font-size: 15px; }
+/* After answering: listen / real speakers row, the explanation, and the result panel pinned to the bottom */
+.acts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.act { min-width: 52px; height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 15px; text-decoration: none; cursor: pointer; }
+.act:hover { border-color: var(--accent); }
+.act svg { width: 20px; height: 20px; }
+.explain { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 10px; font-size: 15px; }
+.explain .wordcard { background: var(--bg); }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--card); border-top: 1px solid var(--line); border-radius: 20px 20px 0 0; box-shadow: 0 -8px 28px rgba(0, 0, 0, .14); padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); animation: rise .2s ease-out; }
+@keyframes rise { from { transform: translateY(100%); } }
+.sheet-in { max-width: 528px; margin: 0 auto; display: grid; gap: 8px; }
+.sheet .lbl { font-family: var(--font-display); font-weight: 800; font-size: 24px; line-height: 1.2; }
+.sheet.good .lbl { color: var(--good); }
+.sheet.bad .lbl { color: var(--bad); }
+.sheet .next-info { font-size: 13px; color: var(--muted); }
+.sheet .btn.big { min-height: 50px; }
+.sheet .sheet-btns { display: grid; gap: 10px; margin-top: 6px; }
+.btn.outline { background: transparent; border: 2px solid var(--accent); color: var(--accent); }
+.view:has(.sheet) { padding-bottom: calc(var(--sheet-h, 260px) + 24px); }
+.wordcard { border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); background: var(--card); border-radius: 10px; padding: 9px 12px; display: grid; gap: 3px; }
+.wc-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 17px; }
+.wc-arrow { color: var(--muted); }
+.wc-forms summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent); padding-top: 2px; }
+.conj { margin-top: 6px; font-size: 14px; }
+.conj td { padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.conj tr:last-child td { border-bottom: none; }
+.conj tr.hit td { background: var(--good-soft); font-weight: 700; }
+.tipline { font-size: 14px; }
+.tiplabel { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; color: var(--muted); margin-right: 6px; }
+.pt { color: var(--accent); font-weight: 600; }
+.es { color: var(--sea); font-style: italic; }
+.link-btn { background: none; border: none; color: var(--accent); cursor: pointer; padding: 0; font-weight: 600; font-size: 14px; }
+.native { font-size: 13px; color: var(--sea); font-weight: 600; text-decoration: none; }
+.sum-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sum-list li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; font-size: 14px; }
+.sum-list .m { font-weight: 800; }
+.sum-list .m.ok { color: var(--good); }
+.sum-list .m.no { color: var(--bad); }
+.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 20; max-width: calc(100% - 32px); }
+.loading { color: var(--muted); padding-block: 40px; text-align: center; }
+@media (max-width: 400px) { .tile { padding: 10px; } .tile b { font-size: 21px; } .sentence, .ans-inp { font-size: 25px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<claude-header class="appbar">
+  <a class="brand" href="#home" aria-label="Mil Frases home"><span class="mil">Mil</span> Frases</a>
+  <span class="grow"></span>
+  <span class="pill" id="pill"></span>
+</claude-header>
+<main class="col view" id="view"><div class="loading">Carregando as frases…</div></main>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+"use strict";
+/* ---------- offline build (the installable copy outside Claude) ---------- */
+const OFFLINE_BUILD = !!document.querySelector('meta[name="mil-offline"]');
+let installPrompt = null;
+if (OFFLINE_BUILD) {
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; if (location.hash !== "#play" && typeof renderHome === "function" && SENT.length) renderHome(); });
+  window.addEventListener("appinstalled", () => { installPrompt = null; });
+  window.addEventListener("online", () => renderPill());
+  window.addEventListener("offline", () => renderPill());
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // ask Android not to clear progress
+}
+
+/* ---------- helpers ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const h = (tag, attrs = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "html") el.innerHTML = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false && kid !== "") el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return el;
+};
+const svgEl = (tag, attrs = {}) => { const el = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); return el; };
+const ICON = {
+  play: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>',
+  close: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+  check: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.6 2.6L12 5.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  speaker: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor"/><path d="M13 7a4 4 0 0 1 0 6M15.5 4.5a7.5 7.5 0 0 1 0 11" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
+};
+let toastTimer;
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 3000); }
+const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const offsetMs = () => new Date().getTimezoneOffset() * 60000;
+const dayNum = (ms = Date.now()) => Math.floor((ms - offsetMs()) / 86400000);
+const dayKey = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
+const today = () => dayNum();
+const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<span class="pt">$1</span>').replace(/\*(.+?)\*/g, '<span class="es">$1</span>');
+const norm = (s) => String(s || "").toLowerCase().normalize("NFC").replace(/[“”"'’.,!?¿¡;:…()]/g, " ").replace(/\s+/g, " ").trim();
+const bare = (s) => norm(s).normalize("NFD").replace(/[̀-ͯ]/g, "");
+const DOW = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+/* ---------- voice: the browser's steady Brazilian voice first, Claude's voices optional ---------- */
+const CLAUDE_VOICES = ["buttery", "airy", "glassy", "rounded"];
+const Voice = { mode: "none", tts: null, ptVoice: null, claudeVoice: "buttery", blocked: false };
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+function browserPtVoices() {
+  if (!("speechSynthesis" in window)) return [];
+  return speechSynthesis.getVoices().filter((v) => /^pt/i.test(v.lang)).sort((a, b) => (/BR/i.test(b.lang) ? 1 : 0) - (/BR/i.test(a.lang) ? 1 : 0));
+}
+function refreshVoice() {
+  const pick = lsGet("mil-voice"), bv = browserPtVoices(), claudeOk = Voice.tts && !Voice.blocked;
+  Voice.mode = "none";
+  if (pick && pick.startsWith("browser:")) { const v = bv.find((x) => x.voiceURI === pick.slice(8)); if (v) { Voice.mode = "browser"; Voice.ptVoice = v; } }
+  else if (pick && pick.startsWith("claude:") && claudeOk && CLAUDE_VOICES.includes(pick.slice(7))) { Voice.mode = "claude"; Voice.claudeVoice = pick.slice(7); }
+  if (Voice.mode === "none") {
+    const br = bv.filter((v) => /BR/i.test(v.lang));
+    if (br.length) { Voice.mode = "browser"; Voice.ptVoice = br[0]; }
+    else if (claudeOk) { Voice.mode = "claude"; Voice.claudeVoice = "buttery"; }
+    else if (bv.length) { Voice.mode = "browser"; Voice.ptVoice = bv[0]; }
+  }
+  document.documentElement.classList.toggle("audio-off", Voice.mode === "none");
+  const sel = document.getElementById("set-voice"); if (sel) fillVoiceSelect(sel);
+}
+function fillVoiceSelect(sel) {
+  const bv = browserPtVoices(), claudeOk = Voice.tts && !Voice.blocked;
+  sel.replaceChildren();
+  if (bv.length) sel.append(h("optgroup", { label: "Steady: this browser's voices" }, bv.map((v) => h("option", { value: "browser:" + v.voiceURI }, v.name))));
+  if (claudeOk) sel.append(h("optgroup", { label: "Claude voices (each play can vary)" }, CLAUDE_VOICES.map((v) => h("option", { value: "claude:" + v }, "Claude " + v[0].toUpperCase() + v.slice(1)))));
+  if (!sel.options.length) sel.append(h("option", { value: "" }, "No Portuguese voice here"));
+  sel.value = Voice.mode === "claude" ? "claude:" + Voice.claudeVoice : Voice.ptVoice ? "browser:" + Voice.ptVoice.voiceURI : "";
+}
+if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = refreshVoice;
+refreshVoice();
+async function say(text, slow = false) {
+  text = String(text || "").trim(); if (!text) return;
+  if (Voice.mode === "claude") {
+    try { await Voice.tts.speak(text, { voice: Voice.claudeVoice, language: "pt-BR" }); }
+    catch (e) {
+      if (e && (e.code === "not_granted" || e.code === "unavailable")) { Voice.blocked = true; refreshVoice(); }
+      else if (e && e.code === "no_gesture") toast("Tap play again to hear it.");
+    }
+  } else if (Voice.mode === "browser") {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.lang = "pt-BR"; if (Voice.ptVoice) u.voice = Voice.ptVoice; u.rate = slow ? 0.6 : 0.95;
+    speechSynthesis.speak(u);
+  }
+}
+
+/* ---------- data ---------- */
+let SENT = [], BYID = {}, ORDER = {};
+/* card: [mastery step 0–4, due day, times seen, right, wrong, last change ms, last review day, situation that set the due day] */
+/* Review timing (Settings → Review timing): how many days until a sentence comes back, per situation. */
+const TIMING_ROWS = [
+  ["New sentences"],
+  ["newRight", "Right the very first time (mastered)"],
+  ["newWrong", "Wrong the first time"],
+  ["Reviews"],
+  ["right1", "Right 1 time in a row (25%)"],
+  ["right2", "Right 2 times in a row (50%)"],
+  ["right3", "Right 3 times in a row (75%)"],
+  ["right4", "Right 4 times in a row (mastered)"],
+  ["wrong", "Wrong on a review"],
+  ["Mastered sentences"],
+  ["checkup", "Right again at a check-up"],
+  ["wrongMastered", "Wrong on a mastered sentence"],
+];
+const PRESETS = {
+  faster: { newRight: 30, newWrong: 1, right1: 1, right2: 2, right3: 4, right4: 10, wrong: 1, checkup: 30, wrongMastered: 1 },
+  standard: { newRight: 90, newWrong: 1, right1: 1, right2: 4, right3: 10, right4: 30, wrong: 1, checkup: 90, wrongMastered: 1 },
+  slower: { newRight: 180, newWrong: 1, right1: 2, right2: 7, right3: 21, right4: 60, wrong: 1, checkup: 180, wrongMastered: 2 },
+};
+const DEFAULT_SET = { perDay: 25, mode: "type", audio: true, showEn: true, accents: "ignore" };
+function T() {   // the current timing; also reads the short-lived days/masteredDays/missDays settings
+  const t = Object.assign({}, PRESETS.standard), st = S.set;
+  if (Array.isArray(st.days) && st.days.length === 4) [t.right1, t.right2, t.right3, t.right4] = st.days;
+  if (Number.isFinite(st.masteredDays)) t.newRight = t.checkup = st.masteredDays;
+  if (Number.isFinite(st.missDays)) t.newWrong = t.wrong = t.wrongMastered = st.missDays;
+  for (const [k, v] of Object.entries(st.timing || {})) if (k in t && Number.isFinite(v)) t[k] = v;
+  return t;
+}
+const whenText = (n) => (n <= 0 ? "later today" : n === 1 ? "tomorrow" : `in ${n} days`);
+const daysText = () => { const t = T(); return `${t.right1}, ${t.right2}, ${t.right3}, then ${t.right4} day${t.right4 === 1 ? "" : "s"}`; };
+const blank = () => ({ v: 1, c: {}, log: {}, set: Object.assign({}, DEFAULT_SET), st: 0 });
+let S = blank();
+try { const raw = lsGet("mil-frases-v1"); if (raw) { const p = JSON.parse(raw); S = Object.assign(blank(), p, { set: Object.assign({}, DEFAULT_SET, p.set || {}) }); } } catch (e) {}
+
+function merge(a, b) {
+  const out = blank();
+  for (const src of [a, b]) {
+    for (const [id, c] of Object.entries(src.c || {})) if (!out.c[id] || (c[5] || 0) > (out.c[id][5] || 0)) out.c[id] = c;
+    for (const [d, l] of Object.entries(src.log || {})) { const cur = out.log[d] || [0, 0, 0]; out.log[d] = [Math.max(cur[0], l[0] || 0), Math.max(cur[1], l[1] || 0), Math.max(cur[2], l[2] || 0)]; }
+  }
+  const newer = (b.st || 0) > (a.st || 0) ? b : a;
+  out.set = Object.assign({}, DEFAULT_SET, newer.set || {}); out.st = newer.st || 0;
+  return out;
+}
+const Store = { ref: null, loaded: false, mode: "local", timer: null, chain: Promise.resolve() };
+function save() {
+  lsSet("mil-frases-v1", JSON.stringify(S));
+  if (!Store.ref || !Store.loaded) return;
+  clearTimeout(Store.timer);
+  Store.timer = setTimeout(() => {
+    Store.chain = Store.chain.then(async () => {
+      // Merge with what is saved first, so progress from another device (or a change made for you) is never overwritten.
+      const snap = await Store.ref.get();
+      if (snap.exists) S = merge(JSON.parse(JSON.stringify(snap.data())), S);
+      lsSet("mil-frases-v1", JSON.stringify(S));
+      await Store.ref.set(JSON.parse(JSON.stringify(S)));
+    }).catch((e) => { if (e && e.code === "invalid_argument") { Store.ref = null; Store.mode = "local"; } });
+  }, 1500);
+}
+
+/* ---------- scheduling ---------- */
+const dueIds = () => { const t = today(); return Object.keys(S.c).filter((id) => BYID[id] && S.c[id][1] <= t).sort((x, y) => S.c[x][1] - S.c[y][1] || ORDER[x] - ORDER[y]); };
+const todayLog = () => S.log[dayKey(today())] || [0, 0, 0];
+const newLeftToday = () => Math.max(0, S.set.perDay - todayLog()[2]);
+const unseen = () => SENT.filter((s) => !S.c[s.id]);
+function grade(id, ok, firstSight = false) {
+  const t = today(), cur = S.c[id], isNew = !cur, tm = T();
+  let [m, , seen, right, wrong] = cur || [0, t, 0, 0, 0];
+  const wasMastered = !isNew && m === 4;
+  const sit = isNew ? (ok ? (firstSight ? "newRight" : "right1") : "newWrong")
+    : ok ? (wasMastered ? "checkup" : "right" + Math.min(4, m + 1)) : (wasMastered ? "wrongMastered" : "wrong");
+  m = !ok ? 0 : isNew ? (firstSight ? 4 : 1) : Math.min(4, m + 1);
+  const due = t + tm[sit];
+  if (ok) right++; else wrong++;
+  S.c[id] = [m, due, seen + 1, right, wrong, Date.now(), t, sit];
+  const k = dayKey(t), l = S.log[k] || [0, 0, 0];
+  S.log[k] = [l[0] + 1, l[1] + (ok ? 1 : 0), l[2] + (isNew ? 1 : 0)];
+  save();
+  return { m, due, isNew, instant: sit === "newRight", sit };
+}
+const masteryPct = () => { if (!SENT.length) return 0; let sum = 0; for (const id in S.c) if (BYID[id]) sum += S.c[id][0]; return (sum / (4 * SENT.length)) * 100; };
+const pctText = (p) => (p > 0 && p < 10 ? p.toFixed(1) : Math.round(p)) + "%";
+function streak() {
+  let n = 0, d = today();
+  if (!(S.log[dayKey(d)] && S.log[dayKey(d)][0])) d--;
+  while (S.log[dayKey(d)] && S.log[dayKey(d)][0] > 0) { n++; d--; }
+  return n;
+}
+
+/* ---------- answer history: every attempt, one private document per day ---------- */
+/* entry: { t: ms, id, a: what you typed or picked, ok: 1|0, k: "first"|"near"|"spanish"|"retry", m: "type"|"choice",
+            off?: letters off, dk?: 1 if "Don't know", ov?: 1 if you tapped "Count it" } */
+const Hist = { days: {}, ref: null, timers: {}, chains: {} };
+try { Hist.days = JSON.parse(lsGet("mil-answers-v1") || "{}") || {}; } catch (e) { Hist.days = {}; }
+const entryKey = (x) => `${x.t}:${x.id}:${x.k}`;
+const mergeEntries = (a, b) => { const m = new Map(); for (const x of [...(a || []), ...(b || [])]) m.set(entryKey(x), x); return [...m.values()].sort((x, y) => x.t - y.t); };
+function recordAnswer(e) {
+  const entry = Object.assign({ t: Date.now() }, e);
+  const k = dayKey(dayNum(entry.t));
+  (Hist.days[k] = Hist.days[k] || []).push(entry);
+  persistHist(k);
+  return entry;
+}
+function saveHistLocal() {   // this browser keeps the last 60 days; your account keeps everything
+  const keep = Object.keys(Hist.days).sort().slice(-60);
+  lsSet("mil-answers-v1", JSON.stringify(Object.fromEntries(keep.map((d) => [d, Hist.days[d]]))));
+}
+function persistHist(k) {
+  saveHistLocal();
+  if (!Hist.ref) return;
+  clearTimeout(Hist.timers[k]);
+  Hist.timers[k] = setTimeout(() => {
+    const doc = Hist.ref.doc(k);
+    Hist.chains[k] = (Hist.chains[k] || Promise.resolve()).then(async () => {
+      const snap = await doc.get();                                    // merge with what another device saved today
+      Hist.days[k] = mergeEntries(snap.exists ? snap.data().e : [], Hist.days[k]);
+      await doc.set({ e: Hist.days[k] });
+    }).catch(() => {});
+  }, 2000);
+}
+const allAnswers = () => Object.keys(Hist.days).sort().flatMap((d) => Hist.days[d]);
+
+/* ---------- top pill ---------- */
+function renderPill() {
+  const due = dueIds().length, nl = Math.min(newLeftToday(), unseen().length);
+  $("#pill").replaceChildren(h("b", {}, due), " to review · ", h("b", {}, nl), " new", OFFLINE_BUILD && !navigator.onLine ? " · offline" : "");
+}
+
+/* ---------- home ---------- */
+function renderHome() {
+  const due = dueIds().length, nl = Math.min(newLeftToday(), unseen().length), tl = todayLog();
+  const todayCard = h("section", { class: "card today" },
+    h("div", { class: "eyebrow" }, "Hoje"),
+    h("h1", {}, due + nl ? "Bora praticar!" : tl[0] ? "Tudo feito por hoje!" : "Nada por hoje"),
+    h("div", { class: "counts" },
+      h("div", {}, h("b", {}, due), h("span", {}, "to review")),
+      h("div", {}, h("b", {}, nl), h("span", {}, "new today")),
+      h("div", {}, h("b", {}, tl[0]), h("span", {}, "done today"))),
+    due + nl ? h("a", { class: "btn primary big", href: "#play" }, tl[0] ? "Keep going" : "Start a round of 10")
+      : h("div", { class: "row" }, h("button", { class: "btn primary big", type: "button", onclick: () => { Play.extraNew = 10; location.hash = "#play"; } }, "Learn 10 more new sentences")),
+    h("p", { class: "note", style: "margin:0" }, `Get a sentence right 4 times in a row and it's mastered (a new one you get right the very first time is mastered at once). Reviews come back after ${daysText()}. Misses repeat at the end of the round until you get them, then come back ${whenText(T().wrong)}. Change the timing in Settings.`));
+  const installCard = OFFLINE_BUILD && installPrompt ? h("section", { class: "card" },
+    h("div", { class: "row", style: "justify-content:space-between" }, h("b", {}, "Install Mil Frases"),
+      h("button", { class: "btn primary small", type: "button", onclick: async () => { const p = installPrompt; installPrompt = null; try { await p.prompt(); } catch (e) {} renderHome(); } }, "Install")),
+    h("p", { class: "note", style: "margin:0" }, "Adds it to your home screen and keeps it working with no internet.")) : null;
+  $("#view").replaceChildren(...[todayCard, installCard, ...renderStats(), renderMixups(), renderSettings()].filter(Boolean));
+}
+
+function renderStats() {
+  const t = today();
+  const week = Array.from({ length: 7 }, (_, i) => { const d = t - 6 + i; const l = S.log[dayKey(d)] || [0, 0, 0]; return { d, done: l[0], right: l[1], fresh: l[2] }; });
+  const weekDone = week.reduce((a, x) => a + x.done, 0), weekRight = week.reduce((a, x) => a + x.right, 0);
+  const tiles = h("div", { class: "tiles" },
+    h("div", { class: "tile" }, h("b", {}, weekDone), h("span", {}, "sentences this week")),
+    h("div", { class: "tile" }, h("b", {}, weekDone ? Math.round((weekRight / weekDone) * 100) + "%" : "–"), h("span", {}, "right this week")),
+    h("div", { class: "tile" }, h("b", {}, streak()), h("span", {}, "day streak")));
+
+  /* mastery */
+  const cnt = [0, 0, 0, 0, 0]; let seen = 0;
+  for (const id in S.c) if (BYID[id]) { cnt[S.c[id][0]]++; seen++; }
+  const total = SENT.length, unseenN = total - seen, pct = masteryPct();
+  const R = 48, C = 2 * Math.PI * R;
+  const ring = h("div", { class: "ring", role: "img", "aria-label": `Mastery ${pctText(pct)} of all ${total} sentences` });
+  const sv = svgEl("svg", { viewBox: "0 0 112 112" });
+  sv.append(svgEl("circle", { cx: 56, cy: 56, r: R, fill: "none", stroke: "var(--mu)", "stroke-width": 12 }));
+  sv.append(svgEl("circle", { cx: 56, cy: 56, r: R, fill: "none", stroke: "var(--accent)", "stroke-width": 12, "stroke-linecap": pct > 0 ? "round" : "butt", "stroke-dasharray": `${(C * pct) / 100} ${C}` }));
+  ring.append(sv, h("div", { class: "v" }, h("b", {}, pctText(pct)), h("span", {}, "mastery")));
+  const segs = [["100% mastered", cnt[4], "--m4"], ["75%", cnt[3], "--m3"], ["50%", cnt[2], "--m2"], ["25%", cnt[1], "--m1"], ["0%, missed last time", cnt[0], "--m0"], ["Not seen yet", unseenN, "--mu"]];
+  const stack = h("div", { class: "stack", role: "img", "aria-label": segs.map(([l, n]) => `${l}: ${n}`).join(", ") },
+    segs.filter(([, n]) => n > 0).map(([l, n, c]) => h("i", { style: `flex:${n} 1 0;background:var(${c})`, title: `${l}: ${n}` })));
+  const legend = h("div", { class: "legend" }, segs.map(([l, n, c]) => h("span", {}, h("i", { style: `background:var(${c})` }), l, h("b", {}, n))));
+  const masteryCard = h("section", { class: "card" },
+    h("div", { class: "mastery" }, ring, h("div", { style: "display:grid;gap:4px;min-width:0" },
+      h("h2", {}, "Mastery"),
+      h("div", { class: "note" }, `${cnt[4]} of ${total} sentences fully mastered · ${seen} seen so far`),
+      h("div", { class: "note" }, "4 right in a row = 100% (each adds 25%). Right on first sight = 100% at once. A miss sends it back to 0%."))),
+    stack, legend);
+
+  /* last 7 days */
+  const W = 340, H = 150, top = 22, bottom = 26, left = 4, right = 4;
+  const maxV = Math.max(10, ...week.map((x) => x.done));
+  const niceMax = Math.ceil(maxV / 10) * 10;
+  const plotH = H - top - bottom, slot = (W - left - right) / 7, bw = Math.min(28, slot * 0.55);
+  const chart = h("div", { class: "chart" });
+  const s = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Sentences completed in the last 7 days: " + week.map((x) => `${DOW[new Date(x.d * 86400000).getUTCDay()]} ${x.done}`).join(", ") });
+  s.append(svgEl("line", { x1: left, x2: W - right, y1: top + plotH, y2: top + plotH, class: "grid" }));
+  s.append(svgEl("line", { x1: left, x2: W - right, y1: top, y2: top, class: "grid", "stroke-dasharray": "2 4" }));
+  const maxLbl = svgEl("text", { x: W - right, y: top - 6, "text-anchor": "end", class: "ax" }); maxLbl.textContent = niceMax; s.append(maxLbl);
+  const tipEl = h("div", { class: "tip", hidden: true });
+  const bars = [];
+  week.forEach((x, i) => {
+    const cx = left + slot * i + slot / 2;
+    const bh = x.done ? Math.max(4, (x.done / niceMax) * plotH) : 0;
+    const y = top + plotH - bh;
+    const hit = svgEl("rect", { x: cx - slot / 2, y: top - 10, width: slot, height: plotH + 10, class: "hit" });
+    const bar = svgEl("path", { class: "bar", d: bh ? `M${cx - bw / 2},${top + plotH} V${y + 4} q0,-4 4,-4 H${cx + bw / 2 - 4} q4,0 4,4 V${top + plotH} Z` : "" });
+    bars.push(bar);
+    const show = () => {
+      bars.forEach((b) => b.classList.remove("on")); bar.classList.add("on");
+      const date = new Date(x.d * 86400000);
+      tipEl.textContent = `${DOW[date.getUTCDay()]} ${date.getUTCDate()}/${date.getUTCMonth() + 1} · ${x.done} done · ${x.right} right · ${x.fresh} new`;
+      const r = s.getBoundingClientRect(); const sx = r.width / W;
+      tipEl.style.left = Math.min(r.width - 80, Math.max(80, cx * sx)) + "px"; tipEl.style.top = (Math.min(y, top + plotH - 4) * sx - 6) + "px"; tipEl.hidden = false;
+    };
+    hit.addEventListener("pointerenter", show); hit.addEventListener("click", show);
+    hit.addEventListener("pointerleave", () => { tipEl.hidden = true; bar.classList.remove("on"); });
+    s.append(hit, bar);
+    const isToday = i === 6;
+    const lbl = svgEl("text", { x: cx, y: H - 8, "text-anchor": "middle", class: "ax" + (isToday ? " today" : "") });
+    lbl.textContent = isToday ? "hoje" : DOW[new Date(x.d * 86400000).getUTCDay()]; s.append(lbl);
+    if (isToday && x.done) { const v = svgEl("text", { x: cx, y: y - 6, "text-anchor": "middle", class: "val" }); v.textContent = x.done; s.append(v); }
+  });
+  chart.append(s, tipEl);
+  const weekCard = h("section", { class: "card" },
+    h("div", { class: "row", style: "justify-content:space-between" }, h("h2", { style: "font-size:20px" }, "Last 7 days"), h("span", { class: "note" }, `${weekDone} sentences`)),
+    chart,
+    h("details", { class: "table" }, h("summary", {}, "Show as a table"),
+      h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Day"), h("th", {}, "Done"), h("th", {}, "Right"), h("th", {}, "New"))),
+        h("tbody", {}, week.map((x) => { const dt = new Date(x.d * 86400000); return h("tr", {}, h("td", {}, `${DOW[dt.getUTCDay()]} ${dt.getUTCDate()}/${dt.getUTCMonth() + 1}`), h("td", {}, x.done), h("td", {}, x.right), h("td", {}, x.fresh)); })))));
+
+  /* levels */
+  const lv = {}; for (const s2 of SENT) { lv[s2.level] = lv[s2.level] || [0, 0]; lv[s2.level][1]++; if (S.c[s2.id]) lv[s2.level][0]++; }
+  const names = { A1: "Beginner", A2: "Elementary", B1: "Intermediate" };
+  const levelCard = h("section", { class: "card" }, h("h2", { style: "font-size:20px" }, `Your way through all ${SENT.length}`),
+    ...["A1", "A2", "B1"].filter((k) => lv[k]).map((k) => h("div", { class: "lvl" }, h("b", {}, k), h("div", { style: "display:grid;gap:3px" }, h("span", {}, names[k]), h("div", { class: "meter" }, h("i", { style: `width:${(lv[k][0] / lv[k][1]) * 100}%` }))), h("span", {}, `${lv[k][0]}/${lv[k][1]}`))),
+    h("p", { class: "note", style: "margin:0" }, "New sentences go from short beginner ones to natural B1 Portuguese, with everyday and slangy sentences mixed in at every level."));
+  return [tiles, masteryCard, weekCard, levelCard];
+}
+
+function renderMixups() {
+  const all = allAnswers();
+  const pairs = new Map();
+  for (const e of all) {
+    if (e.ok || !e.a) continue;
+    const s = BYID[e.id]; if (!s) continue;
+    const want = s.cloze.toLowerCase(), got = String(e.a).toLowerCase().trim();
+    if (bare(want) === bare(got)) continue;
+    const key = want + "\u0000" + got, p = pairs.get(key) || { want, got, n: 0, near: 0, es: 0 };
+    p.n++; if (e.k === "near") p.near++; if (e.k === "spanish" || SPANISH.has(bare(got))) p.es++; pairs.set(key, p);
+  }
+  const top = [...pairs.values()].sort((a, b) => b.n - a.n || a.want.localeCompare(b.want)).slice(0, 8);
+  const hardest = Object.entries(S.c).filter(([id, c]) => BYID[id] && c[4] > 0).sort((a, b) => b[1][4] - a[1][4] || a[0].localeCompare(b[0])).slice(0, 5);
+  const graded = all.filter((e) => e.k === "first").length;
+  const slips = all.filter((e) => !e.ok && e.a && SPANISH.has(bare(e.a))).length;
+  const rootMiss = new Map();
+  for (const e of all) { if (e.ok || e.k !== "first") continue; const s = BYID[e.id]; const r = s && s.w && s.w.root; if (r) rootMiss.set(r, (rootMiss.get(r) || 0) + 1); }
+  const topRoots = [...rootMiss.entries()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 6);
+  return h("section", { class: "card" },
+    h("div", { class: "row", style: "justify-content:space-between" }, h("h2", { style: "font-size:20px" }, "Your mix-ups"), h("span", { class: "note" }, `${all.length} answers recorded${slips ? ` · ${slips} Spanish slip${slips === 1 ? "" : "s"}` : ""}`)),
+    top.length ? h("ul", { class: "sum-list" }, top.map((p) => h("li", { style: "grid-template-columns:42px minmax(0,1fr)" },
+      h("span", { class: "m no" }, "×" + p.n),
+      h("span", {}, "wanted ", h("b", { class: "pt" }, p.want), ", you put ", h("b", {}, p.got), p.es ? h("span", { class: "note" }, " (Spanish)") : p.near === p.n ? h("span", { class: "note" }, " (typo, fixed on retry)") : null))))
+      : h("p", { class: "note", style: "margin:0" }, graded ? "No mix-ups yet. Every wrong answer you give shows up here, grouped." : "Every answer you give is recorded here, so you can see which words you mix up."),
+    topRoots.length ? h("div", { style: "display:grid;gap:6px" }, h("div", { class: "eyebrow" }, "Roots you miss most"),
+      h("div", { class: "row" }, topRoots.map(([r, n]) => h("span", { class: "chip", style: "font-size:13px;text-transform:none;letter-spacing:0" }, `${r} ×${n}`)))) : null,
+    hardest.length ? h("div", { style: "display:grid;gap:6px" }, h("div", { class: "eyebrow" }, "Missed most"),
+      h("ul", { class: "sum-list" }, hardest.map(([id, c]) => h("li", { style: "grid-template-columns:42px minmax(0,1fr)" }, h("span", { class: "m no" }, "×" + c[4]), h("span", {}, BYID[id].pt))))) : null);
+}
+
+function renderSettings() {
+  const perDay = h("select", { id: "set-perday" }, [10, 15, 25, 40, 60, 100].map((n) => h("option", { value: n }, n + " a day")));
+  perDay.value = String(S.set.perDay);
+  const mode = h("select", { id: "set-mode" }, h("option", { value: "type" }, "Type the word"), h("option", { value: "choice" }, "Pick from 4"));
+  mode.value = S.set.mode;
+  const chk = (id, key) => { const c = h("input", { type: "checkbox", id }); c.checked = !!S.set[key]; c.addEventListener("change", () => { S.set[key] = c.checked; S.st = Date.now(); save(); }); return c; };
+  perDay.addEventListener("change", () => { S.set.perDay = +perDay.value; S.st = Date.now(); save(); renderHome(); renderPill(); });
+  mode.addEventListener("change", () => { S.set.mode = mode.value; S.st = Date.now(); save(); });
+  const timing = renderTiming();
+  const accentSel = h("select", { id: "set-accents" }, h("option", { value: "ignore" }, "Ignore them"), h("option", { value: "remind" }, "Accept, but remind me"), h("option", { value: "strict" }, "Count them as wrong"));
+  accentSel.value = S.set.accents || "ignore";
+  accentSel.addEventListener("change", () => { S.set.accents = accentSel.value; S.st = Date.now(); save(); });
+  const voice = h("select", { id: "set-voice" }); fillVoiceSelect(voice);
+  voice.addEventListener("change", () => { lsSet("mil-voice", voice.value); refreshVoice(); say("Oi! Tudo bem?"); });
+  const fileIn = h("input", { type: "file", accept: ".json,application/json", id: "import-file", hidden: true });
+  fileIn.addEventListener("change", () => importBackup(fileIn));
+  const dataBlock = h("div", { style: "display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px" },
+    h("b", {}, "Your data"),
+    h("p", { class: "note", style: "margin:0" }, "Export saves everything (every sentence with its translation and tip, your progress, daily history and every answer you've given) as one plain JSON file you can take to any app. The Anki file turns every sentence into a cloze card."),
+    h("div", { class: "row" },
+      h("button", { class: "btn small", type: "button", onclick: () => saveFile(`mil-frases-${dayKey(today())}.json`, exportJSON()) }, "Export everything (JSON)"),
+      h("button", { class: "btn small", type: "button", onclick: () => saveFile("mil-frases-anki.csv", exportAnki()) }, "Export for Anki (CSV)"),
+      h("button", { class: "btn small", type: "button", onclick: () => saveFile(`mil-frases-answers-${dayKey(today())}.csv`, exportAnswersCSV()) }, "Export every answer (CSV)"),
+      h("button", { class: "btn small", type: "button", onclick: () => fileIn.click() }, "Import a backup"), fileIn));
+  const resetRow = h("div", { class: "row" });
+  const resetBtn = h("button", { class: "btn small", type: "button", onclick: () => resetRow.replaceChildren(h("span", { class: "note" }, "Erase all progress?"),
+    h("button", { class: "btn small", type: "button", onclick: () => { const keep = S.set; S = blank(); S.set = keep; S.st = Date.now(); save(); route(); toast("Progress erased."); } }, "Yes, erase"),
+    h("button", { class: "btn small", type: "button", onclick: () => resetRow.replaceChildren(resetBtn) }, "Cancel")) }, "Start over");
+  resetRow.append(resetBtn);
+  return h("details", { class: "card" }, h("summary", { style: "cursor:pointer;font-weight:700" }, "Settings"),
+    h("div", { class: "set" },
+      h("label", { for: "set-perday" }, "New sentences", perDay),
+      ALLOW_PICK ? h("label", { for: "set-mode" }, "How to answer", mode) : null,
+      timing,
+      h("label", { for: "set-audio" }, "Read the sentence aloud after you answer", chk("set-audio", "audio")),
+      h("label", { for: "set-en" }, "Show the English right away", chk("set-en", "showEn")),
+      h("label", { for: "set-accents" }, "Accents", accentSel),
+      h("label", { for: "set-voice" }, "Voice", voice),
+      h("p", { class: "note", style: "margin:0" }, Store.mode === "cloud" ? "Progress is saved to your Claude account, so phone and computer stay in sync."
+        : OFFLINE_BUILD ? "This is the offline app: progress is saved on this phone and everything works without internet (the YouGlish and Forvo links need it). To move progress to or from the Claude version, use Export everything here and Import a backup there, or the other way round."
+        : "Progress is saved in this browser."),
+      OFFLINE_BUILD ? null : h("p", { class: "note", style: "margin:0" }, "On Android: open this page in Chrome, tap ⋮, then Add to Home screen, to get an app icon."),
+      h("p", { class: "note", style: "margin:0" }, "No Brazilian voice in the list? On Android go to Settings → System → Languages → Text-to-speech output → Google, and install Portuguese (Brazil)."),
+      dataBlock, resetRow));
+}
+
+/* ---------- review timing ---------- */
+function renderTiming() {
+  const preset = h("select", { id: "set-preset" },
+    h("option", { value: "faster" }, "Faster"), h("option", { value: "standard" }, "Standard"), h("option", { value: "slower" }, "Slower"), h("option", { value: "custom" }, "Custom"));
+  const inputs = {};
+  const sync = () => {
+    const t = T(), cur = JSON.stringify(Object.keys(PRESETS.standard).map((k) => t[k]));
+    preset.value = Object.keys(PRESETS).find((p) => JSON.stringify(Object.keys(PRESETS.standard).map((k) => PRESETS[p][k])) === cur) || "custom";
+    for (const k in inputs) inputs[k].value = t[k];
+  };
+  const setAll = (t) => { S.set.timing = Object.assign({}, t); delete S.set.days; delete S.set.masteredDays; delete S.set.missDays; S.st = Date.now(); save(); sync(); renderPill(); };
+  const rows = TIMING_ROWS.map(([k, label]) => {
+    if (!label) return h("div", { class: "eyebrow", style: "margin-top:4px" }, k);
+    const inp = h("input", { type: "number", id: "t-" + k, min: 0, max: 365, step: 1, inputmode: "numeric", class: "days-in", "aria-label": label + ": days until shown again" });
+    inp.addEventListener("change", () => { const v = Math.max(0, Math.min(365, Math.round(+inp.value || 0))); setAll(Object.assign(T(), { [k]: v })); });
+    inputs[k] = inp;
+    return h("label", { for: "t-" + k }, label, h("span", { class: "row", style: "gap:6px;flex-wrap:nowrap" }, inp, h("span", { class: "note" }, "days")));
+  });
+  preset.addEventListener("change", () => { if (PRESETS[preset.value]) setAll(PRESETS[preset.value]); });
+  const applyNote = h("span", { class: "note", id: "apply-note" });
+  const apply = h("button", { class: "btn small", type: "button", onclick: () => { const n = reschedule(); applyNote.textContent = n ? `Rescheduled ${n} sentence${n === 1 ? "" : "s"}.` : "Everything already follows this timing."; renderPill(); } }, "Apply to sentences I've already seen");
+  sync();
+  return h("div", { style: "display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px" },
+    h("b", {}, "Review timing"),
+    h("p", { class: "note", style: "margin:0" }, "How many days until a sentence comes back, for each situation. 0 = later today."),
+    h("label", { for: "set-preset" }, "Preset", preset), ...rows,
+    h("p", { class: "note", style: "margin:0" }, "Changes apply the next time you answer each sentence. To move reviews that are already scheduled:"),
+    h("div", { class: "row" }, apply, applyNote));
+}
+/* Re-date every seen sentence from its last review, using the timing of the situation that scheduled it. */
+function reschedule() {
+  let n = 0; const t = T();
+  for (const [id, c] of Object.entries(S.c)) {
+    const last = Number.isFinite(c[6]) ? c[6] : dayNum(c[5] || Date.now());
+    const m = c[0];
+    const sit = t[c[7]] !== undefined ? c[7] : m === 0 ? "wrong" : m < 4 ? "right" + m : (c[1] - last > t.right4 ? "checkup" : "right4");
+    const due = last + t[sit];
+    if (due !== c[1]) { S.c[id] = [c[0], due, c[2], c[3], c[4], Date.now(), last, sit]; n++; }
+  }
+  if (n) save();
+  return n;
+}
+
+/* ---------- export / import ---------- */
+let Downloads = null;
+const keyToDay = (k) => Math.round(Date.parse(k + "T00:00:00Z") / 86400000);
+function exportJSON() {
+  const progress = {};
+  for (const [id, c] of Object.entries(S.c)) progress[id] = { mastery: c[0] * 25, due: dayKey(c[1]), seen: c[2], right: c[3], wrong: c[4], lastReview: c[5] ? new Date(c[5]).toISOString() : null };
+  const daily = {};
+  for (const [d, l] of Object.entries(S.log)) daily[d] = { done: l[0], right: l[1], new: l[2] };
+  return JSON.stringify({
+    format: "mil-frases", version: 1, exported: new Date().toISOString(),
+    about: "Brazilian Portuguese cloze sentences with spaced-repetition progress. Each sentence: pt (Portuguese), en (English), cloze (the missing word), alts (other accepted answers), opts (3 wrong choices), level (A1/A2/B1), why (explanation of the missing word), w (word card: root, meaning, pos, form; for verbs tense and forms for eu / você-ele / nós / vocês-eles), tip. progress[id]: mastery 0–100 in steps of 25, due = next review date, seen/right/wrong counts. daily[date]: sentences done, right, new.",
+    schedule: { rules: "Each right answer in a row adds 25% mastery (4 in a row = 100%); a new sentence right on first sight is 100% at once; any miss resets to 0% and is repeated at the end of the round until right once.", daysUntilShownAgain: Object.fromEntries(TIMING_ROWS.filter((r) => r[1]).map(([k, label]) => [label, T()[k]])) },
+    settings: S.set, sentences: SENT, progress, daily,
+    answers: allAnswers().map((e) => ({ time: new Date(e.t).toISOString(), id: e.id, answer: e.a, right: !!e.ok, attempt: e.k, mode: e.m, lettersOff: e.off || 0, dontKnow: !!e.dk, countedByYou: !!e.ov })),
+  }, null, 1);
+}
+function exportAnswersCSV() {
+  const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const lines = [["date", "time", "sentence_id", "level", "sentence", "english", "expected", "your_answer", "result", "attempt", "mode", "letters_off", "dont_know", "counted_by_you"].join(",")];
+  for (const e of allAnswers()) {
+    const s = BYID[e.id] || {}, d = new Date(e.t - offsetMs()).toISOString();
+    lines.push([d.slice(0, 10), d.slice(11, 19), e.id, s.level, s.pt, s.en, s.cloze, e.a, e.ok ? "right" : "wrong", e.k, e.m, e.off || 0, e.dk ? 1 : 0, e.ov ? 1 : 0].map(q).join(","));
+  }
+  return lines.join("\n") + "\n";
+}
+function exportAnki() {
+  const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const md = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>");
+  const lines = ["#separator:Comma", "#html:true", "#notetype:Cloze", "#tags column:3"];
+  for (const s of SENT) {
+    const [pre, w, post] = splitSentence(s.pt, s.cloze);
+    const wl = s.w ? `<br><small>${esc(s.cloze)}${s.w.root && bare(s.w.root) !== bare(s.cloze) ? " ← <b>" + esc(s.w.root) + "</b>" : ""}${s.w.meaning ? " (" + esc(s.w.meaning) + ")" : ""} · ${esc([s.w.pos, s.w.form].filter(Boolean).join(" · "))}${Array.isArray(s.w.forms) ? "<br>" + s.w.forms.map((f, i) => esc(PERSONS[i].split(" / ")[0]) + " " + esc(f)).join(" · ") : ""}</small>` : "";
+    const back = esc(s.en) + (s.why ? "<br>" + md(s.why) : "") + wl + (s.tip ? "<br><small>" + md(s.tip) + "</small>" : "");
+    lines.push([q(esc(pre) + "{{c1::" + esc(w) + "}}" + esc(post)), q(back), q("mil-frases " + s.level)].join(","));
+  }
+  return lines.join("\n") + "\n";
+}
+async function saveFileLocal(filename, data) {
+  const blob = new Blob([data], { type: filename.endsWith(".json") ? "application/json" : "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = filename; document.body.append(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  toast(`Saved ${filename} to your downloads.`);
+}
+async function saveFile(filename, data) {
+  if (!Downloads && OFFLINE_BUILD) return saveFileLocal(filename, data);
+  if (!Downloads) {
+    try { await navigator.clipboard.writeText(data); toast("Saving files isn't available here, so it was copied to the clipboard."); }
+    catch (e) { toast("Saving files isn't available here. Open the page in a browser."); }
+    return;
+  }
+  try { await Downloads.save({ filename, data }); toast("Saved " + filename); }
+  catch (e) {
+    const code = e && e.code;
+    if (code === "declined") return;
+    toast(code === "host_unavailable" ? "This app can't save files. Open the page in a browser to export." : code === "rate_limited" ? "One moment, then try again." : "The file wasn't saved. Try again.");
+  }
+}
+async function importBackup(input) {
+  const f = input.files && input.files[0]; input.value = "";
+  if (!f) return;
+  try {
+    const j = JSON.parse(await f.text());
+    if (j.format !== "mil-frases" || typeof j.progress !== "object") throw new Error("format");
+    const imp = blank(); let n = 0;
+    for (const [id, p] of Object.entries(j.progress)) {
+      if (!BYID[id] || !p) continue;
+      imp.c[id] = [Math.max(0, Math.min(4, Math.round((+p.mastery || 0) / 25))), p.due ? keyToDay(p.due) : today(), +p.seen || 0, +p.right || 0, +p.wrong || 0, Date.parse(p.lastReview) || 0];
+      n++;
+    }
+    for (const [d, l] of Object.entries(j.daily || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && l) imp.log[d] = [+l.done || 0, +l.right || 0, +l.new || 0];
+    const byDay = {};
+    for (const a of Array.isArray(j.answers) ? j.answers : []) {
+      const t = Date.parse(a.time); if (!Number.isFinite(t) || !BYID[a.id]) continue;
+      const e = Object.assign({ t, id: a.id, a: String(a.answer ?? ""), ok: a.right ? 1 : 0, k: ["first", "near", "retry", "spanish"].includes(a.attempt) ? a.attempt : "first", m: a.mode === "choice" ? "choice" : "type" },
+        a.lettersOff ? { off: +a.lettersOff } : {}, a.dontKnow ? { dk: 1 } : {}, a.countedByYou ? { ov: 1 } : {});
+      (byDay[dayKey(dayNum(t))] = byDay[dayKey(dayNum(t))] || []).push(e);
+    }
+    for (const [d, list] of Object.entries(byDay)) { Hist.days[d] = mergeEntries(Hist.days[d], list); persistHist(d); }
+    S = merge(S, imp); save(); route();
+    toast(`Imported progress for ${n} sentences.`);
+  } catch (e) { toast("That file isn't a Mil Frases backup."); }
+}
+
+/* ---------- play ---------- */
+const ALLOW_PICK = false;                       // "Pick from 4" is hidden for now; set true to bring it back
+const answerMode = () => (ALLOW_PICK ? S.set.mode : "type");
+const Play = { queue: [], idx: 0, results: [], answered: false, extraNew: 0, cur: null };
+function startRound() {
+  const reviews = dueIds();
+  const fresh = unseen().slice(0, newLeftToday() + Play.extraNew).map((s) => s.id);
+  Play.extraNew = 0;
+  Play.queue = [...reviews, ...fresh].slice(0, 10).map((id) => ({ id, retry: false }));
+  Play.idx = 0; Play.results = []; Play.outcomes = [];
+  if (!Play.queue.length) { location.hash = "#home"; toast("Nothing left for today."); return; }
+  renderQuestion();
+}
+function splitSentence(pt, cloze) {
+  const re = /[\p{L}\p{N}'-]+/gu; let m;
+  while ((m = re.exec(pt))) if (m[0].toLowerCase() === cloze.toLowerCase()) return [pt.slice(0, m.index), m[0], pt.slice(m.index + m[0].length)];
+  return [pt + " ", cloze, ""];
+}
+function renderQuestion() {
+  const item = Play.queue[Play.idx], id = item.id, s = BYID[id], card = S.c[id];
+  Play.answered = false; Play.cur = s; Play.tries = 0; Play.ro?.disconnect();
+  const [pre, word, post] = splitSentence(s.pt, s.cloze);
+  const mode = answerMode();
+  const dots = h("div", { class: "dots", "aria-label": `Sentence ${Play.idx + 1} of ${Play.queue.length}` }, Play.queue.map((q, i) => h("i", { class: i < Play.idx ? (Play.outcomes[i] ? "ok" : "no") : i === Play.idx ? "cur" : q.retry ? "retry" : "" })));
+  const segBtn = (m, label) => h("button", { type: "button", class: S.set.mode === m ? "on" : "", onclick: () => { if (Play.answered) return; S.set.mode = m; S.st = Date.now(); save(); renderQuestion(); } }, label);
+  const bar = h("div", { class: "playbar" },
+    h("a", { class: "icon-btn", href: "#home", title: "Stop and see stats", "aria-label": "Stop", html: ICON.close }),
+    dots, ALLOW_PICK ? h("div", { class: "seg", role: "group", "aria-label": "Answer mode" }, segBtn("type", "Type"), segBtn("choice", "Pick")) : null);
+  // Mastery as four circles (filled = right in a row); "New" or "Try again" before answering. Refreshed after the answer.
+  const metaSlot = h("span", { class: "meta-slot" });
+  const fillMeta = () => { const c = S.c[id]; metaSlot.replaceChildren(!Play.answered && item.retry ? h("span", { class: "chip again" }, "Try again") : c ? h("span", { class: "pips", title: `${c[0] * 25}% mastered`, "aria-label": `${c[0] * 25}% mastered` }, [1, 2, 3, 4].map((n) => h("i", { class: c[0] >= n ? "f" : "", html: ICON.check }))) : h("span", { class: "chip new" }, "New")); };
+  fillMeta();
+  const meta = h("div", { class: "q-meta" }, h("span", { class: "chip" }, s.level), metaSlot);
+  const en = h("div", { class: "en" + (S.set.showEn ? "" : " hidden"), title: S.set.showEn ? "" : "Tap to show the English", onclick: (e) => e.currentTarget.classList.remove("hidden") }, s.en);
+  const fb = h("div", { class: "fb-wrap", "aria-live": "polite" });
+  let input = null, blankEl;
+  if (mode === "type") {
+    input = h("input", { class: "ans-inp", type: "text", id: "answer", autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: "false", enterkeyhint: "done", "aria-label": "Missing word", style: `width:${Math.max(4, word.length + 2)}ch` });
+    blankEl = input;
+  } else blankEl = h("span", { class: "blank", style: `width:${Math.max(4, word.length + 1)}ch` }, word);
+  const sentence = h("div", { class: "sentence", lang: "pt-BR" }, pre, blankEl, post);
+  const q = h("section", { class: "stage" }, meta, sentence, en);
+  const controls = h("div", { style: "display:grid;gap:10px" });
+  if (mode === "type") {
+    const accents = h("div", { class: "accents", "aria-label": "Accented letters" }, ["á", "â", "ã", "à", "é", "ê", "í", "ó", "ô", "õ", "ú", "ç"].map((ch) => h("button", { type: "button", tabindex: -1, onpointerdown: (e) => { e.preventDefault(); insertAtCursor(input, ch); } , onclick: (e) => { if (e.detail === 0) insertAtCursor(input, ch); } }, ch)));
+    const check = h("button", { class: "btn primary", type: "button", style: "flex:1" }, "Check");
+    const dunno = h("button", { class: "btn", type: "button" }, "Don't know");
+    check.addEventListener("click", () => answerTyped(input.value));
+    dunno.addEventListener("click", () => answerTyped("", true));
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); answerTyped(input.value); } });
+    if ((S.set.accents || "ignore") !== "ignore") controls.append(accents);
+    controls.append(h("div", { class: "row" }, check, dunno));
+  } else {
+    const opts = shuffle([s.cloze, ...s.opts]);
+    const grid = h("div", { class: "choices" }, opts.map((o, k) => h("button", { type: "button", "data-k": k + 1, onclick: () => answerChoice(o, grid) }, o)));
+    controls.append(grid);
+  }
+  Play.els = { q, sentence, blankEl, controls, fb, en, word, pre, post, fillMeta };
+  $("#view").replaceChildren(bar, q, controls, fb);
+  if (input) setTimeout(() => input.focus(), 30);
+}
+function insertAtCursor(inp, ch) {
+  if (!inp || Play.answered) return;
+  const a = inp.selectionStart ?? inp.value.length, b = inp.selectionEnd ?? inp.value.length;
+  inp.value = inp.value.slice(0, a) + ch + inp.value.slice(b);
+  inp.setSelectionRange(a + ch.length, a + ch.length); inp.focus();
+}
+/* Common Spanish words that are not Portuguese words (compared without accents). Anything that is also
+   Portuguese (tarde, comida, somos, estas, vá, há, és, água…) must never be called Spanish. */
+const ALSO_PORTUGUESE = new Set(["porque", "va", "van", "ha", "es", "agua", "tarde", "comida", "estas", "somos", "sois"]);
+const SPANISH = new Set(("hay muy pero tambien yo es con y el los las una unas hoy manana nosotros nosotras tengo tienes tiene tienen quiero quieres quiere " +
+  "puedo puedes puede voy vas va van fue mucho mucha muchos muchas bueno buena buenos gracias donde cuando ella ellas ellos usted ustedes hablo habla hablar " +
+  "hacer hago hace hizo dijo dice tiempo siempre nuevo nueva ciudad puerta noche hijo hija mujer llamar llamo llega llegar llego despues entonces ahora ayer " +
+  "senor senora nino nina poco poca mismo misma bien ya ese esa eso esto aquel aquella su sus nuestro nuestra leche playa hermano hermana trabajo trabajar " +
+  "quien cual hasta sin mejor peor feo fea calle coche estoy estas estan somos soy eres sois comida cerveza agua hambre necesito necesita ayuda tarde manana " +
+  "porque quieren pueden tenemos hemos he ha han").split(" ").filter((w) => w && !ALSO_PORTUGUESE.has(w)));
+/* Letters apart: insertions, deletions and swaps of one letter each count as 1. */
+function lettersOff(a, b) {
+  a = [...a]; b = [...b];
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+function answerTyped(value, gaveUp = false) {
+  if (Play.answered) return;
+  const s = Play.cur, accepted = [s.cloze, ...(s.alts || [])];
+  if (!gaveUp && !norm(value)) { $("#answer")?.focus(); return; }
+  const accentMode = S.set.accents || "ignore";            // "ignore" | "remind" | "strict"
+  const cmp = (x) => (accentMode === "strict" ? norm(x) : bare(x));
+  let ok = false, accentNote = false, offBy = null, nearTarget = null;
+  if (!gaveUp) {
+    if (accepted.some((a) => norm(a) === norm(value))) ok = true;
+    else if (accentMode !== "strict" && accepted.some((a) => bare(a) === bare(value))) { ok = true; accentNote = accentMode === "remind"; }
+    if (!ok) {
+      // A Spanish word, or a near miss (1 letter off on short words, up to 2 on longer ones): one more try.
+      const spanish = SPANISH.has(bare(value));
+      let best = 99;
+      for (const a of accepted) { const d = lettersOff(cmp(a), cmp(value)); if (d <= (cmp(a).length <= 3 ? 1 : 2) && d < best) { best = d; nearTarget = a; } }
+      if (best <= 2) offBy = best;
+      if (Play.tries === 0 && (spanish || best <= 2)) {
+        recordAnswer(Object.assign({ id: s.id, a: value.trim(), ok: 0, k: spanish ? "spanish" : "near", m: "type" }, best <= 2 ? { off: best } : {}));
+        Play.tries++;
+        const toAlt = nearTarget && norm(nearTarget) !== norm(s.cloze);
+        const title = spanish ? "That's Spanish!" : `So close${toAlt ? " to one of the right answers" : ""}: ${best} letter${best > 1 ? "s" : ""} off`;
+        Play.els.fb.replaceChildren(h("div", { class: "fb near" }, h("div", { class: "lbl" }, title), h("div", {}, spanish ? "What's the Portuguese? Try again." : "Fix it and check again.")));
+        const inp = $("#answer"); if (inp) { inp.focus(); inp.select(); }
+        return;
+      }
+    }
+  }
+  finish(ok, { typed: gaveUp ? "" : value.trim(), accentNote, offBy, nearTarget, gaveUp, secondTry: Play.tries > 0, canOverride: !ok && !gaveUp });
+}
+function answerChoice(o, grid) {
+  if (Play.answered) return;
+  const ok = o === Play.cur.cloze;
+  [...grid.children].forEach((b) => { b.disabled = true; if (b.textContent === Play.cur.cloze) b.classList.add("right"); else if (b.textContent === o) b.classList.add("wrong"); });
+  finish(ok, { picked: o });
+}
+function finish(ok, info) {
+  Play.answered = true;
+  const item = Play.queue[Play.idx], s = Play.cur, firstAttempt = !item.retry, firstSight = !info.secondTry;
+  const before = { card: S.c[s.id] ? S.c[s.id].slice() : null, log: (S.log[dayKey(today())] || [0, 0, 0]).slice() };
+  const res = firstAttempt ? grade(s.id, ok, firstSight) : null;
+  if (firstAttempt) Play.results.push({ id: s.id, ok, tries: 1 });
+  else { const r = Play.results.find((x) => x.id === s.id); if (r) r.tries++; }
+  Play.outcomes[Play.idx] = ok;
+  const rec = recordAnswer(Object.assign({ id: s.id, a: info.picked !== undefined ? info.picked : info.typed || "", ok: ok ? 1 : 0, k: firstAttempt ? "first" : "retry", m: info.picked !== undefined ? "choice" : "type" },
+    info.offBy ? { off: info.offBy } : {}, info.gaveUp ? { dk: 1 } : {}));
+  let requeued = null;
+  if (!ok) { requeued = { id: s.id, retry: true }; Play.queue.push(requeued); }
+  const { q, sentence, controls, fb, en, word, pre, post, fillMeta } = Play.els;
+  en.classList.remove("hidden");
+  sentence.replaceChildren(pre, h("span", { class: "filled " + (ok ? "ok" : "no") }, word), post);
+  if (!ok && info.typed) sentence.append(" ", h("span", { class: "yours" }, info.typed));
+  if (answerMode() === "type") { controls.replaceChildren(); controls.hidden = true; }
+  fillMeta();
+  const nextInfo = (r, good) => {
+    const back = (d) => whenText(d - today());
+    if (!r) { const c = S.c[s.id]; return good ? `Got it! It still comes back ${c ? back(c[1]) : "as planned"}.` : "Not yet. You'll try it again at the end of this round."; }
+    if (!good) return `Back to 0% · you'll try it again at the end of this round, and it comes back ${back(r.due)}`;
+    if (r.instant) return `Right on first sight, so it's mastered. Back ${back(r.due)} for a check-up.`;
+    if (r.m === 4) return `100% mastered! Back ${back(r.due)}.`;
+    return `${r.m * 25}% mastered · ${4 - r.m} more in a row to master it · back ${back(r.due)}`;
+  };
+  const infoEl = h("div", { class: "next-info" }, nextInfo(res, ok));
+  const nextLabel = () => (Play.idx + 1 < Play.queue.length ? "Next" : "See the round");
+  const nextBtn = h("button", { class: "btn primary big", type: "button", id: "next" }, nextLabel());
+  nextBtn.addEventListener("click", nextQuestion);
+  // Under the sentence: listen (normal and slow) and hear real Brazilians say the word.
+  const w = encodeURIComponent(s.cloze.toLowerCase());
+  q.append(h("div", { class: "acts" },
+    h("button", { class: "act play-only", type: "button", title: "Listen", "aria-label": "Listen", html: ICON.speaker, onclick: () => say(s.pt) }),
+    Voice.mode === "browser" ? h("button", { class: "act play-only", type: "button", title: "Listen slowly", "aria-label": "Listen slowly" }, ".5×") : null,
+    h("a", { class: "act", href: `https://youglish.com/pronounce/${w}/portuguese/br`, target: "_blank", rel: "noopener", title: `Real Brazilians saying “${s.cloze}”` }, "YouGlish ↗"),
+    h("a", { class: "act", href: `https://forvo.com/word/${w}/#pt_br`, target: "_blank", rel: "noopener", title: `“${s.cloze}” said by native speakers` }, "Forvo ↗")));
+  q.querySelector('[aria-label="Listen slowly"]')?.addEventListener("click", () => say(s.pt, true));
+  // The result panel, pinned to the bottom of the screen: result, the answer, timing, Explain and Next.
+  const lbl = h("div", { class: "lbl" }, ok ? (info.accentNote ? "Certo! Watch the accents" : info.secondTry ? "Certo, on the second try!" : "Certo!") : "Errado");
+  const answerLine = !ok ? h("div", {}, "The answer: ", h("b", { class: "pt" }, s.cloze), s.alts?.length ? h("span", { class: "note" }, " (also: " + s.alts.join(", ") + ")") : null) : null;
+  const nearLine = !ok && info.offBy && info.nearTarget ? h("div", { class: "note" }, `You were ${info.offBy} letter${info.offBy > 1 ? "s" : ""} off `, h("b", { class: "pt" }, info.nearTarget),
+    norm(info.nearTarget) !== norm(s.cloze) ? ", which also works here." : ".") : null;
+  const override = info.canOverride ? h("button", { class: "link-btn", type: "button", style: "justify-self:start", onclick: (e) => {
+    // Your answer was right after all (a typo, or another word that fits): undo the miss.
+    if (requeued) { const k = Play.queue.indexOf(requeued); if (k > Play.idx) Play.queue.splice(k, 1); }
+    Play.outcomes[Play.idx] = true;
+    rec.ok = 1; rec.ov = 1; persistHist(dayKey(dayNum(rec.t)));
+    let r2 = null;
+    if (firstAttempt) {
+      if (before.card) S.c[s.id] = before.card; else delete S.c[s.id];
+      S.log[dayKey(today())] = before.log;
+      r2 = grade(s.id, true, firstSight); Play.results[Play.results.length - 1].ok = true;
+    }
+    sentence.querySelector(".filled").className = "filled ok"; sentence.querySelector(".yours")?.remove();
+    sheet.className = "sheet good"; lbl.textContent = "Counted as right"; answerLine?.remove(); nearLine?.remove();
+    infoEl.textContent = nextInfo(r2, true); nextBtn.textContent = nextLabel();
+    e.currentTarget.remove(); fillMeta(); renderPill();
+  } }, "My answer was right. Count it.") : null;
+  // The explanation (word card, why, tip) starts closed on every sentence and opens only when Explain is tapped.
+  const panel = s.w || s.why || s.tip ? h("div", { class: "explain" },
+    s.w ? wordCard(s) : null,
+    s.why ? h("div", { class: "whyline", html: inline(s.why) }) : null,
+    s.tip ? h("div", { class: "tipline", html: (s.why ? '<span class="tiplabel">Tip</span>' : "") + inline(s.tip) }) : null) : null;
+  let open = false;
+  const explainBtn = panel ? h("button", { class: "btn outline big", type: "button", "aria-expanded": "false" }, "Explain") : null;
+  const showPanel = () => {
+    fb.replaceChildren(...(open && panel ? [panel] : []));
+    if (explainBtn) { explainBtn.textContent = open ? "Hide explanation" : "Explain"; explainBtn.setAttribute("aria-expanded", String(open)); }
+  };
+  explainBtn?.addEventListener("click", () => {
+    open = !open; showPanel();
+    // Opening it: scroll just enough that its start shows above the panel (no jump otherwise).
+    if (open) requestAnimationFrame(() => { const r = panel.getBoundingClientRect(), limit = innerHeight - sheet.offsetHeight - 12, want = Math.min(r.height, 220); if (r.top + want > limit) window.scrollBy({ top: r.top + want - limit, behavior: "smooth" }); });
+  });
+  const sheet = h("div", { class: "sheet " + (ok ? "good" : "bad"), role: "region", "aria-label": "Result" },
+    h("div", { class: "sheet-in" }, lbl, answerLine, nearLine, infoEl, override, h("div", { class: "sheet-btns" }, explainBtn, nextBtn)));
+  showPanel();
+  $("#view").append(sheet);
+  Play.ro = new ResizeObserver(() => $("#view").style.setProperty("--sheet-h", sheet.offsetHeight + "px"));
+  Play.ro.observe(sheet);
+  if (S.set.audio) say(s.pt);
+  renderPill();
+  // Focus Next (so Enter moves on) without scrolling the page.
+  setTimeout(() => nextBtn.focus({ preventScroll: true }), 30);
+}
+/* Word card: the answer, its root, what kind of word and which form; for verbs, that tense in all four persons. */
+const PERSONS = ["eu", "você / ele / ela / a gente", "nós", "vocês / eles / elas"];
+function wordCard(s) {
+  const w = s.w;
+  const showRoot = w.root && bare(w.root) !== bare(s.cloze);
+  const card = h("div", { class: "wordcard" },
+    h("div", { class: "wc-head" }, h("b", { class: "pt" }, s.cloze), showRoot ? h("span", { class: "wc-arrow", "aria-label": "comes from" }, "←") : null, showRoot ? h("b", {}, w.root) : null,
+      w.meaning ? h("span", { class: "note" }, w.meaning) : null),
+    h("div", { class: "note" }, [w.pos, w.form].filter(Boolean).join(" · ")));
+  if (w.pos === "verb" && Array.isArray(w.forms) && w.forms.length === 4) {
+    const answers = [s.cloze, ...(s.alts || [])].map(bare);
+    card.append(h("details", { class: "wc-forms" }, h("summary", {}, `See all forms: ${w.root}${w.tense ? ", " + w.tense : ""}`),
+      h("table", { class: "conj" }, h("tbody", {}, w.forms.map((f, i) => h("tr", { class: answers.includes(bare(f)) ? "hit" : "" }, h("td", {}, PERSONS[i]), h("td", { class: "pt" }, f)))))));
+  }
+  return card;
+}
+function nextQuestion() {
+  if (Play.idx + 1 < Play.queue.length) { Play.idx++; renderQuestion(); window.scrollTo(0, 0); }
+  else renderSummary();
+}
+function renderSummary() {
+  const right = Play.results.filter((r) => r.ok).length;
+  const due = dueIds().length, nl = Math.min(newLeftToday(), unseen().length);
+  $("#view").replaceChildren(
+    h("section", { class: "card today" }, h("div", { class: "eyebrow" }, "Round done"),
+      h("h1", {}, right === Play.results.length ? "Perfeito!" : right >= Play.results.length * 0.7 ? "Muito bem!" : "Bora de novo!"),
+      h("div", { class: "counts" }, h("div", {}, h("b", {}, `${right}/${Play.results.length}`), h("span", {}, "right first try")), h("div", {}, h("b", {}, pctText(masteryPct())), h("span", {}, "total mastery")), h("div", {}, h("b", {}, due + nl), h("span", {}, "left today"))),
+      h("ul", { class: "sum-list" }, Play.results.map((r) => { const s = BYID[r.id]; return h("li", {}, h("span", { class: "m " + (r.ok ? "ok" : "no") }, r.ok ? "✓" : "✗"), h("span", { html: (r.ok ? "" : `<span class="note">got it on try ${r.tries} · </span>`) + esc(s.pt).replace(new RegExp(`(^|[^\\p{L}])(${s.cloze.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})(?![\\p{L}])`, "iu"), '$1<b class="pt">$2</b>') })); })),
+      due + nl ? h("button", { class: "btn primary big", type: "button", onclick: startRound }, "Next round") : h("p", { class: "note", style: "margin:0" }, "That's everything for today. Come back tomorrow for your reviews."),
+      h("a", { class: "btn", href: "#home" }, "See my stats")));
+  window.scrollTo(0, 0);
+}
+document.addEventListener("keydown", (e) => {
+  if (location.hash !== "#play") return;
+  if (Play.answered && e.key === "Enter" && !e.target.closest?.("button, a, summary, input, select")) { e.preventDefault(); nextQuestion(); return; }
+  if (!Play.answered && answerMode() === "choice" && /^[1-4]$/.test(e.key)) { const b = document.querySelector(`.choices button[data-k="${e.key}"]`); b && b.click(); }
+});
+
+/* ---------- routing ---------- */
+function route() {
+  renderPill();
+  if (!SENT.length) return;
+  if (location.hash === "#play") startRound();
+  else { renderHome(); window.scrollTo(0, 0); }
+}
+window.addEventListener("hashchange", route);
+
+/* ---------- boot ---------- */
+fetch("sentences.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((list) => {
+  SENT = list; list.forEach((s, i) => { BYID[s.id] = s; ORDER[s.id] = i; }); route();
+}).catch(() => { $("#view").replaceChildren(h("p", { class: "loading" }, "The sentences didn't load. Reload the page to try again.")); });
+
+(async () => {
+  const C = window.claude;
+  if (!C || typeof C.use !== "function") return;
+  C.use("tts").then((t) => { if (t) { Voice.tts = t; refreshVoice(); } }).catch(() => {});
+  C.use("downloads").then((d) => { Downloads = d; }).catch(() => {});
+  try {
+    const [db, user] = await Promise.all([C.use("db"), C.use("user")]);
+    if (!db || !user) return;
+    const id = await user.id(); if (!id) return;
+    Store.ref = db.doc(`data/users/${id}/srs`);
+    Hist.ref = db.doc(`data/users/${id}/answers`).collection("days");
+    Hist.ref.get().then((snap) => {
+      const local = Hist.days; Hist.days = {};
+      for (const d of snap.docs) Hist.days[d.id] = mergeEntries(d.data().e, local[d.id]);
+      for (const [d, list] of Object.entries(local)) {                // answers given before the account answered
+        const had = Hist.days[d] ? Hist.days[d].length : 0;
+        Hist.days[d] = mergeEntries(Hist.days[d], list);
+        if (Hist.days[d].length > had) persistHist(d);
+      }
+      saveHistLocal();
+      if (SENT.length && location.hash !== "#play") renderHome();
+    }).catch(() => {});
+    let settled = false;
+    const timer = setTimeout(() => { settled = true; }, 10000);
+    const unsub = Store.ref.onSnapshot((snap) => {
+      if (snap.metadata.fromCache) return;
+      clearTimeout(timer); unsub();
+      const before = JSON.stringify(S);
+      const remote = snap.exists ? JSON.parse(JSON.stringify(snap.data())) : null;
+      if (remote) S = merge(remote, S);
+      Store.loaded = true; Store.mode = "cloud";
+      const hasData = Object.keys(S.c).length || Object.keys(S.log).length || S.st;
+      const remoteNorm = remote ? JSON.stringify(merge(remote, blank())) : null;
+      if (hasData && JSON.stringify(S) !== remoteNorm) save(); else lsSet("mil-frases-v1", JSON.stringify(S));
+      // Re-render the home screen with synced numbers; never interrupt a round in progress.
+      if (SENT.length && JSON.stringify(S) !== before && location.hash !== "#play") route();
+      else if (location.hash !== "#play" && SENT.length) renderHome();
+    }, () => { clearTimeout(timer); Store.ref = null; Store.mode = "local"; });
+  } catch (e) { Store.mode = "local"; }
+})();
+})();
+</script>
+
