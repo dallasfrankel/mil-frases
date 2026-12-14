@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="84c2488c9c">
+<meta name="mil-version" content="1d6f327af4">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -1088,16 +1088,37 @@ function lettersOff(a, b) {
   }
   return prev[b.length];
 }
+/* Words that become a different word without (or with) their accent. Accents can be ignored in Settings, so a missing one still
+   counts as right, but for these the answer screen says what each spelling means. [plain meaning, accented form, its meaning] */
+const ACCENT_PAIRS = {
+  e: ["and", "é", "is"], esta: ["this (feminine)", "está", "is (estar)"], estas: ["these (feminine)", "estás", "you are (tu)"],
+  nos: ["us / in the", "nós", "we"], da: ["of the", "dá", "gives"], de: ["of / from", "dê", "give (subjunctive)"],
+  por: ["for / by", "pôr", "to put"], pode: ["can (now)", "pôde", "could (managed to, past)"], pais: ["parents", "país", "country"],
+  a: ["the / to", "à", "to the"], as: ["the (plural)", "às", "to the / at (a time)"], tem: ["has", "têm", "they have"],
+  vem: ["comes", "vêm", "they come"], mas: ["but", "más", "bad (feminine plural)"], ai: ["ouch", "aí", "there"],
+  la: ["her (after a verb: vê-la)", "lá", "over there"], sabia: ["knew", "sábia", "wise (feminine)"],
+  pratica: ["practises", "prática", "practice / practical"], duvida: ["doubts (verb)", "dúvida", "doubt (noun)"],
+  publico: ["I publish", "público", "public / audience"], secretaria: ["office, department", "secretária", "secretary"],
+  inicio: ["I start", "início", "start (noun)"], numero: ["I number", "número", "number"], critica: ["criticises", "crítica", "criticism"],
+  fabrica: ["makes, produces", "fábrica", "factory"],
+};
+function accentPairNote(typed, answer) {
+  if (!typed || !answer || norm(typed) === norm(answer) || bare(typed) !== bare(answer)) return null;
+  const k = bare(answer), pair = ACCENT_PAIRS[k];
+  if (!pair || ![k, pair[1]].includes(norm(answer))) return null;
+  return [[k, pair[0]], [pair[1], pair[2]]];
+}
 function answerTyped(value, gaveUp = false) {
   if (Play.answered) return;
   const s = Play.cur, accepted = [s.cloze, ...(s.alts || [])];
   if (!gaveUp && !norm(value)) { $("#answer")?.focus(); return; }
   const accentMode = S.set.accents || "ignore";            // "ignore" | "remind" | "strict"
   const cmp = (x) => (accentMode === "strict" ? norm(x) : bare(x));
-  let ok = false, accentNote = false, offBy = null, nearTarget = null;
+  let ok = false, accentNote = false, offBy = null, nearTarget = null, matched = null;
   if (!gaveUp) {
-    if (accepted.some((a) => norm(a) === norm(value))) ok = true;
-    else if (accentMode !== "strict" && accepted.some((a) => bare(a) === bare(value))) { ok = true; accentNote = accentMode === "remind"; }
+    matched = accepted.find((a) => norm(a) === norm(value)) || null;
+    if (matched) ok = true;
+    else if (accentMode !== "strict" && (matched = accepted.find((a) => bare(a) === bare(value)) || null)) { ok = true; accentNote = accentMode === "remind"; }
     if (!ok) {
       // A Spanish word, or a near miss (1 letter off on short words, up to 2 on longer ones): one more try.
       const spanish = SPANISH.has(bare(value));
@@ -1115,7 +1136,7 @@ function answerTyped(value, gaveUp = false) {
       }
     }
   }
-  finish(ok, { typed: gaveUp ? "" : value.trim(), accentNote, offBy, nearTarget, gaveUp, secondTry: Play.tries > 0, canOverride: !ok && !gaveUp });
+  finish(ok, { typed: gaveUp ? "" : value.trim(), matched, accentNote, offBy, nearTarget, gaveUp, secondTry: Play.tries > 0, canOverride: !ok && !gaveUp });
 }
 function answerChoice(o, grid) {
   if (Play.answered) return;
@@ -1137,7 +1158,10 @@ function finish(ok, info) {
   if (!ok) { requeued = { id: s.id, retry: true }; Play.queue.push(requeued); }
   const { q, sentence, controls, fb, en, word, pre, post, fillMeta } = Play.els;
   en.classList.remove("hidden");
-  sentence.replaceChildren(pre, h("span", { class: "filled " + (ok ? "ok" : "no") }, word), post);
+  // Right with one of the other accepted answers: show that one in the sentence (in the sentence's capitalisation).
+  const usedAlt = ok && info.matched && norm(info.matched) !== norm(s.cloze);
+  const shown = usedAlt ? (/^\p{Lu}/u.test(word) ? info.matched[0].toUpperCase() + info.matched.slice(1) : info.matched) : word;
+  sentence.replaceChildren(pre, h("span", { class: "filled " + (ok ? "ok" : "no") }, shown), post);
   if (!ok && info.typed) sentence.append(" ", h("span", { class: "yours" }, info.typed));
   if (answerMode() === "type") { controls.replaceChildren(); controls.hidden = true; }
   fillMeta();
@@ -1164,6 +1188,15 @@ function finish(ok, info) {
   // The result panel, pinned to the bottom of the screen: result, the answer, timing, Explain and Next.
   const lbl = h("div", { class: "lbl" }, ok ? (info.accentNote ? "Certo! Watch the accents" : info.secondTry ? "Certo, on the second try!" : "Certo!") : "Errado");
   const answerLine = !ok ? h("div", {}, "The answer: ", h("b", { class: "pt" }, s.cloze), s.alts?.length ? h("span", { class: "note" }, " (also: " + s.alts.join(", ") + ")") : null) : null;
+  // Right: which answer counted, and what else works here.
+  const others = [s.cloze, ...(s.alts || [])].filter((a) => norm(a) !== norm(info.matched || s.cloze));
+  const altLine = !ok ? null : usedAlt
+    ? h("div", {}, h("b", { class: "pt" }, shown), " works here. The sentence uses ", h("b", { class: "pt" }, word),
+        others.length > 1 ? h("span", { class: "note" }, " (also right: " + others.filter((a) => norm(a) !== norm(s.cloze)).join(", ") + ")") : null, ".")
+    : others.length ? h("div", { class: "note" }, "Also right here: " + others.join(", ") + ".") : null;
+  // A missing (or extra) accent that turns it into another word: say what each spelling means. Still counted right.
+  const pairNote = ok ? accentPairNote(info.typed, info.matched) : null;
+  const accentLine = pairNote ? h("div", {}, "Watch the accent: ", h("b", { class: "pt" }, pairNote[0][0]), ` means ${pairNote[0][1]}, `, h("b", { class: "pt" }, pairNote[1][0]), ` means ${pairNote[1][1]}.`) : null;
   const nearLine = !ok && info.offBy && info.nearTarget ? h("div", { class: "note" }, `You were ${info.offBy} letter${info.offBy > 1 ? "s" : ""} off `, h("b", { class: "pt" }, info.nearTarget),
     norm(info.nearTarget) !== norm(s.cloze) ? ", which also works here." : ".") : null;
   const override = info.canOverride ? h("button", { class: "link-btn", type: "button", style: "justify-self:start", onclick: (e) => {
@@ -1200,7 +1233,7 @@ function finish(ok, info) {
     if (open) requestAnimationFrame(() => { const r = panel.getBoundingClientRect(), limit = innerHeight - sheet.offsetHeight - 12, want = Math.min(r.height, 220); if (r.top + want > limit) window.scrollBy({ top: r.top + want - limit, behavior: "smooth" }); });
   });
   const sheet = h("div", { class: "sheet " + (ok ? "good" : "bad"), role: "region", "aria-label": "Result" },
-    h("div", { class: "sheet-in" }, lbl, answerLine, nearLine, infoEl, override, h("div", { class: "sheet-btns" }, explainBtn, nextBtn)));
+    h("div", { class: "sheet-in" }, lbl, answerLine, altLine, accentLine, nearLine, infoEl, override, h("div", { class: "sheet-btns" }, explainBtn, nextBtn)));
   showPanel();
   $("#view").append(sheet);
   Play.ro = new ResizeObserver(() => $("#view").style.setProperty("--sheet-h", sheet.offsetHeight + "px"));
