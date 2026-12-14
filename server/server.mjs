@@ -44,7 +44,7 @@ const num = (x, lo, hi) => (typeof x === "number" && Number.isFinite(x) && x >= 
 const SITUATIONS = new Set(["newRight", "newWrong", "right1", "right2", "right3", "right4", "wrong", "checkup", "wrongMastered", "manual"]);
 function cleanProgress(p) {
   if (!p || typeof p !== "object") return null;
-  const out = { v: 1, c: {}, log: {}, star: {}, set: {}, st: num(p.st, 0, 1e14) || 0 };
+  const out = { v: 1, c: {}, log: {}, star: {}, back: {}, set: {}, st: num(p.st, 0, 1e14) || 0 };
   for (const [id, c] of Object.entries(p.c || {}).slice(0, 20000)) {
     if (!isId(id) || !Array.isArray(c)) continue;
     const n = c.slice(0, 7).map((x) => num(x, -1e14, 1e14));
@@ -55,9 +55,10 @@ function cleanProgress(p) {
     if (!isDay(d) || !Array.isArray(l)) continue;
     out.log[d] = [0, 1, 2].map((i) => num(l[i], 0, 1e6) || 0);
   }
-  for (const [id, x] of Object.entries(p.star && typeof p.star === "object" ? p.star : {}).slice(0, 20000)) {   // marked important: [1 on / 0 off, changed ms]
+  // marked important (star) and sent to the back of the line (back): [1 on / 0 off, changed ms]
+  for (const key of ["star", "back"]) for (const [id, x] of Object.entries(p[key] && typeof p[key] === "object" ? p[key] : {}).slice(0, 20000)) {
     if (!isId(id) || !Array.isArray(x) || (x[0] !== 0 && x[0] !== 1) || num(x[1], 0, 1e14) === null) continue;
-    out.star[id] = [x[0], x[1]];
+    out[key][id] = [x[0], x[1]];
   }
   for (const [k, v] of Object.entries(p.set || {}).slice(0, 40)) {
     if (!/^[A-Za-z]{1,20}$/.test(k)) continue;
@@ -84,11 +85,11 @@ function cleanEntry(x) {
 /* Same rules as the app's own merge: per card the newest change wins (card[5] = last change ms), and per star too;
    per day the log keeps the larger counts; settings come from whichever side saved last (st). */
 function mergeProgress(a, b) {
-  const out = { v: 1, c: {}, log: {}, star: {}, set: {}, st: 0 };
+  const out = { v: 1, c: {}, log: {}, star: {}, back: {}, set: {}, st: 0 };
   for (const src of [a, b]) {
     if (!src) continue;
     for (const [id, c] of Object.entries(src.c || {})) if (!out.c[id] || (c[5] || 0) > (out.c[id][5] || 0)) out.c[id] = c;
-    for (const [id, x] of Object.entries(src.star || {})) if (!out.star[id] || (x[1] || 0) > (out.star[id][1] || 0)) out.star[id] = x;
+    for (const key of ["star", "back"]) for (const [id, x] of Object.entries(src[key] || {})) if (!out[key][id] || (x[1] || 0) > (out[key][id][1] || 0)) out[key][id] = x;
     for (const [d, l] of Object.entries(src.log || {})) { const cur = out.log[d] || [0, 0, 0]; out.log[d] = [0, 1, 2].map((i) => Math.max(cur[i] || 0, l[i] || 0)); }
   }
   const newer = ((b && b.st) || 0) > ((a && a.st) || 0) ? b : a;
@@ -196,7 +197,7 @@ const server = http.createServer((req, res) => {
         if (all.length !== had.length || !existsSync(file)) writeJSON(file, { e: all });
         days[d] = all.length;
       }
-      log(`${who} cards=${Object.keys(merged.c).length} important=${Object.values(merged.star).filter((x) => x[0]).length} days=${Object.keys(days).join(",") || "-"} new_answers=${added}`);
+      log(`${who} cards=${Object.keys(merged.c).length} important=${Object.values(merged.star).filter((x) => x[0]).length} back=${Object.values(merged.back).filter((x) => x[0]).length} days=${Object.keys(days).join(",") || "-"} new_answers=${added}`);
       send(res, 200, { ok: true, progress: merged, days, added });
     } catch (e) { log("error " + e.message); send(res, 500, { ok: false }); }
   });

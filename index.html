@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="75b0018355">
+<meta name="mil-version" content="ba0157bdc5">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -155,6 +155,8 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .seg button { border: none; background: none; padding: 5px 11px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
 .seg button.on { background: var(--accent); color: var(--accent-ink); }
 .stage { display: grid; gap: 16px; justify-items: center; text-align: center; padding-block: 14px 2px; min-width: 0; }
+.later-btn { color: var(--muted); }
+.later-btn svg { width: 19px; height: 19px; }
 .mute-btn svg { width: 19px; height: 19px; }
 .mute-btn.off { color: var(--muted); }
 .star-btn { color: var(--muted); }
@@ -162,6 +164,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .star-btn.on { color: var(--sun); border-color: var(--sun); background: var(--sun-soft); }
 .star-btn.on svg { fill: currentColor; animation: pop .25s ease-out; }
 @keyframes pop { 50% { transform: scale(1.3); } }
+.chip-btn svg { width: 15px; height: 15px; vertical-align: -3px; }
 .chip-btn.star svg { width: 16px; height: 16px; fill: none; vertical-align: -3px; margin-right: 4px; }
 .chip-btn.star.on { background: var(--sun-soft); border-color: var(--sun); color: var(--ink); }
 .chip-btn.star.on svg { fill: var(--sun); color: var(--sun); }
@@ -261,6 +264,8 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .sum-list .m { font-weight: 800; }
 .sum-list .m.ok { color: var(--good); }
 .sum-list .m.no { color: var(--bad); }
+.toast.act { pointer-events: auto; display: flex; align-items: center; justify-content: space-between; gap: 14px; width: calc(100% - 32px); max-width: 480px; }
+.toast-btn { background: none; border: 0; color: var(--sun); font: inherit; font-weight: 700; padding: 6px 2px; cursor: pointer; white-space: nowrap; }
 .toast { pointer-events: none; position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 20; max-width: calc(100% - 32px); }
 .loading { color: var(--muted); padding-block: 40px; text-align: center; }
 @media (max-width: 400px) { .tile { padding: 10px; } .tile b { font-size: 21px; } .sentence, .ans-inp { font-size: 25px; } }
@@ -311,11 +316,18 @@ const ICON = {
   close: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
   check: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.6 2.6L12 5.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   star: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2l2.4 5 5.5.7-4 3.8 1 5.4L10 14.5l-4.9 2.6 1-5.4-4-3.8 5.5-.7z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+  later: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 10h11M9.5 6l4 4-4 4M17 4.5v11" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   mute: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor"/><path d="M13.5 7.5l5 5M18.5 7.5l-5 5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
   speaker: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor"/><path d="M13 7a4 4 0 0 1 0 6M15.5 4.5a7.5 7.5 0 0 1 0 11" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
 };
 let toastTimer;
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 3000); }
+function toast(msg) { const t = $("#toast"); t.classList.remove("act"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 3000); }
+function toastAction(msg, label, fn) {
+  const t = $("#toast");
+  const b = h("button", { class: "toast-btn", type: "button", onclick: () => { t.hidden = true; fn(); } }, label);
+  t.replaceChildren(h("span", {}, msg), b); t.classList.add("act"); t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 6000);
+}
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const offsetMs = () => new Date().getTimezoneOffset() * 60000;
 const dayNum = (ms = Date.now()) => Math.floor((ms - offsetMs()) / 86400000);
@@ -464,6 +476,7 @@ const NEVER_DAY = 999999;
 /* Set a sentence by hand (answer screen and Your sentences): mastery 0–4 and the day it comes back. */
 function setByHand(id, m, days) {
   const t = today(), cur = S.c[id] || [0, t, 0, 0, 0, Date.now(), t];
+  if (isBack(id)) S.back[id] = [0, Date.now()];      // scheduling it by hand takes it out of the back of the line
   S.c[id] = [m, days === "never" ? NEVER_DAY : t + days, cur[2], cur[3], cur[4], Date.now(), t, "manual"];
   save(); renderPill(); syncSoon();
 }
@@ -486,6 +499,14 @@ function redateOne(id) {
   if (due !== c[1]) S.c[id] = [c[0], due, c[2], c[3], c[4], Date.now(), last, c[7]];
 }
 function setStar(id, on) { if (!S.star) S.star = {}; S.star[id] = [on ? 1 : 0, Date.now()]; redateOne(id); save(); renderPill(); syncSoon(); }
+/* Back of the line: S.back[id] = [1 on / 0 off, changed ms]. A sentence sent back leaves the reviews and waits behind
+   every sentence you haven't seen yet; it comes back as a new one once they're all done (oldest sent back first), and
+   answering it then takes it out of the back. The newest change wins when two copies merge. */
+const isBack = (id) => !!(S.back && S.back[id] && S.back[id][0]);
+const backQueue = () => Object.keys(S.back || {}).filter((id) => BYID[id] && S.back[id][0]).sort((a, b) => S.back[a][1] - S.back[b][1]);
+function setBack(id, on) { if (!S.back) S.back = {}; S.back[id] = [on ? 1 : 0, Date.now()]; save(); renderPill(); syncSoon(); }
+/* What new sentences come from: the ones you haven't seen, in order, then the ones sent to the back. */
+const newPool = () => [...unseen(), ...backQueue().map((id) => BYID[id])];
 /* A star toggle; keeps the keyboard up when tapped during a question (no focus change). */
 function starButton(id, cls, after) {
   const b = h("button", { class: cls, type: "button", html: ICON.star });
@@ -497,7 +518,7 @@ function starButton(id, cls, after) {
 }
 const SCHED_CHOICES = [["Review in…", ""], ["Later today", 0], ["Tomorrow", 1], ["In 3 days", 3], ["In a week", 7], ["In 2 weeks", 14], ["In a month", 30], ["In 3 months", 90], ["In 6 months", 180], ["Never (I know it)", "never"]];
 const daysText = () => { const t = T(); return `${t.right1}, ${t.right2}, ${t.right3}, then ${t.right4} day${t.right4 === 1 ? "" : "s"}`; };
-const blank = () => ({ v: 1, c: {}, log: {}, star: {}, set: Object.assign({}, DEFAULT_SET), st: 0 });
+const blank = () => ({ v: 1, c: {}, log: {}, star: {}, back: {}, set: Object.assign({}, DEFAULT_SET), st: 0 });
 let S = blank();
 try { const raw = lsGet("mil-frases-v1"); if (raw) { const p = JSON.parse(raw); S = Object.assign(blank(), p, { set: Object.assign({}, DEFAULT_SET, p.set || {}) }); } } catch (e) {}
 
@@ -507,6 +528,7 @@ function merge(a, b) {
     for (const [id, c] of Object.entries(src.c || {})) if (!out.c[id] || (c[5] || 0) > (out.c[id][5] || 0)) out.c[id] = c;
     for (const [d, l] of Object.entries(src.log || {})) { const cur = out.log[d] || [0, 0, 0]; out.log[d] = [Math.max(cur[0], l[0] || 0), Math.max(cur[1], l[1] || 0), Math.max(cur[2], l[2] || 0)]; }
     for (const [id, x] of Object.entries(src.star || {})) if (!out.star[id] || (x[1] || 0) > (out.star[id][1] || 0)) out.star[id] = x;
+    for (const [id, x] of Object.entries(src.back || {})) if (!out.back[id] || (x[1] || 0) > (out.back[id][1] || 0)) out.back[id] = x;
   }
   const newer = (b.st || 0) > (a.st || 0) ? b : a;
   out.set = Object.assign({}, DEFAULT_SET, newer.set || {}); out.st = newer.st || 0;
@@ -529,10 +551,10 @@ function save() {
 }
 
 /* ---------- scheduling ---------- */
-const dueIds = () => { const t = today(); return Object.keys(S.c).filter((id) => BYID[id] && S.c[id][1] <= t).sort((x, y) => S.c[x][1] - S.c[y][1] || ORDER[x] - ORDER[y]); };
+const dueIds = () => { const t = today(); return Object.keys(S.c).filter((id) => BYID[id] && S.c[id][1] <= t && !isBack(id)).sort((x, y) => S.c[x][1] - S.c[y][1] || ORDER[x] - ORDER[y]); };
 const todayLog = () => S.log[dayKey(today())] || [0, 0, 0];
 const newLeftToday = () => Math.max(0, S.set.perDay - todayLog()[2]);
-const unseen = () => SENT.filter((s) => !S.c[s.id]);
+const unseen = () => SENT.filter((s) => !S.c[s.id] && !isBack(s.id));
 /* Missed earlier today: back in a later round the same day (at least AGAIN_GAP after the miss), mixed in with new
    sentences (at most half the round, see startRound), until you get it right in one of those later rounds. These rounds don't change the schedule (it still comes
    back as planned, tomorrow after a miss). Worked out from today's answer log: the latest first-try or later-today answer
@@ -542,7 +564,7 @@ function againIds() {
   const list = Hist.days[dayKey(today())] || [], last = {};
   for (const x of list) if (x.k === "first" || x.k === "again") last[x.id] = x;
   const now = Date.now(), t = today();
-  return Object.keys(last).filter((id) => BYID[id] && !last[id].ok && now - last[id].t >= AGAIN_GAP && !(S.c[id] && S.c[id][1] <= t))
+  return Object.keys(last).filter((id) => BYID[id] && !last[id].ok && now - last[id].t >= AGAIN_GAP && !(S.c[id] && S.c[id][1] <= t) && !isBack(id))
     .sort((a, b) => last[a].t - last[b].t);
 }
 const toReview = () => dueIds().length + againIds().length;
@@ -556,6 +578,7 @@ function grade(id, ok, firstSight = false) {
   const due = t + gapFor(id, sit, tm);
   if (ok) right++; else wrong++;
   S.c[id] = [m, due, seen + 1, right, wrong, Date.now(), t, sit];
+  if (isBack(id)) S.back[id] = [0, Date.now()];
   const k = dayKey(t), l = S.log[k] || [0, 0, 0];
   S.log[k] = [l[0] + 1, l[1] + (ok ? 1 : 0), l[2] + (isNew ? 1 : 0)];
   save();
@@ -763,6 +786,7 @@ function claudeBundle(list) {
   const lines = [`MIL FRASES for Claude · ${list.length} answers · mastery ${pctText(masteryPct())} · ${seen} sentences seen · ${streak()}-day streak`,
     "time id ✓/✗ kind typed  (kind: first = first try, near = letters off, spanish, retry = end-of-round repeat, again = a miss shown again later the same day; dontknow; counted = 'Count it')"];
   const stars = starredIds(); if (stars.length) lines.push("marked important: " + stars.join(" "));
+  const backs = backQueue(); if (backs.length) lines.push("back of the line: " + backs.join(" "));
   for (const d of Object.keys(days).sort()) {
     lines.push(d);
     for (const x of days[d]) lines.push(`${new Date(x.t).toTimeString().slice(0, 5)} ${x.id} ${x.ok ? "✓" : "✗"} ${x.k}${x.off ? " off" + x.off : ""}${x.dk ? " dontknow" : ""}${x.ov ? " counted" : ""} ${x.a || "-"}`);
@@ -798,13 +822,13 @@ function fillPending() {
 
 /* ---------- top pill ---------- */
 function renderPill() {
-  const due = toReview(), nl = Math.min(newLeftToday(), unseen().length);
+  const due = toReview(), nl = Math.min(newLeftToday(), newPool().length);
   $("#pill").replaceChildren(h("b", {}, due), " to review · ", h("b", {}, nl), " new", OFFLINE_BUILD && !navigator.onLine ? " · offline" : "");
 }
 
 /* ---------- home ---------- */
 function renderHome() {
-  const due = toReview(), nl = Math.min(newLeftToday(), unseen().length), tl = todayLog();
+  const due = toReview(), nl = Math.min(newLeftToday(), newPool().length), tl = todayLog();
   const todayCard = h("section", { class: "card today" },
     h("div", { class: "eyebrow" }, "Hoje"),
     h("h1", {}, due + nl ? "Bora praticar!" : tl[0] ? "Tudo feito por hoje!" : "Nada por hoje"),
@@ -1048,11 +1072,12 @@ function exportJSON() {
   const progress = {};
   for (const [id, c] of Object.entries(S.c)) progress[id] = { mastery: c[0] * 25, due: dayKey(c[1]), seen: c[2], right: c[3], wrong: c[4], lastReview: c[5] ? new Date(c[5]).toISOString() : null };
   for (const id of starredIds()) (progress[id] = progress[id] || {}).important = true;
+  for (const id of backQueue()) (progress[id] = progress[id] || {}).backOfTheLine = true;
   const daily = {};
   for (const [d, l] of Object.entries(S.log)) daily[d] = { done: l[0], right: l[1], new: l[2] };
   return JSON.stringify({
     format: "mil-frases", version: 1, exported: new Date().toISOString(),
-    about: "Brazilian Portuguese cloze sentences with spaced-repetition progress. Each sentence: pt (Portuguese), en (English), cloze (the missing word), alts (other accepted answers), opts (3 wrong choices), level (A1/A2/B1), why (explanation of the missing word), w (word card: root, meaning, pos, form; for verbs tense and forms for eu / você-ele / nós / vocês-eles), tip. progress[id]: mastery 0–100 in steps of 25, due = next review date, seen/right/wrong counts, important = marked important by the learner. daily[date]: sentences done, right, new.",
+    about: "Brazilian Portuguese cloze sentences with spaced-repetition progress. Each sentence: pt (Portuguese), en (English), cloze (the missing word), alts (other accepted answers), opts (3 wrong choices), level (A1/A2/B1), why (explanation of the missing word), w (word card: root, meaning, pos, form; for verbs tense and forms for eu / você-ele / nós / vocês-eles), tip. progress[id]: mastery 0–100 in steps of 25, due = next review date, seen/right/wrong counts, important = marked important by the learner, backOfTheLine = put off until every other sentence has been shown. daily[date]: sentences done, right, new.",
     schedule: { rules: "Each right answer in a row adds 25% mastery (4 in a row = 100%); a new sentence right on first sight is 100% at once; any miss resets to 0% and is repeated at the end of the round until right once. Sentences marked important wait half as long (at least 1 day unless 0, at most 30 days).", daysUntilShownAgain: Object.fromEntries(TIMING_ROWS.filter((r) => r[1]).map(([k, label]) => [label, T()[k]])) },
     settings: S.set, sentences: SENT, progress, daily,
     answers: allAnswers().map((e) => ({ time: new Date(e.t).toISOString(), id: e.id, answer: e.a, right: !!e.ok, attempt: e.k, mode: e.m, lettersOff: e.off || 0, dontKnow: !!e.dk, countedByYou: !!e.ov })),
@@ -1141,7 +1166,7 @@ function startRound() {
   else {
     // Due reviews first. Misses from earlier today take at most half of what's left, mixed in with new sentences that fill
     // the rest (past the daily number of new ones if needed, so a round is never all repeats while new ones remain).
-    const reviews = dueIds().slice(0, 10), again = againIds(), left = 10 - reviews.length, pool = unseen();
+    const reviews = dueIds().slice(0, 10), again = againIds(), left = 10 - reviews.length, pool = newPool();
     let nAgain = 0, nNew = Math.min(newLeftToday() + Play.extraNew, left, pool.length);
     if (again.length) {
       nAgain = Math.min(again.length, Math.floor(left / 2));
@@ -1153,7 +1178,7 @@ function startRound() {
     Play.againSet = new Set(rep);
     ids = [...reviews, ...mixed];
   }
-  Play.extraNew = 0;
+  Play.extraNew = 0; Play.done = false;
   Play.queue = ids.slice(0, 10).map((id) => ({ id, retry: false, again: Play.only !== "star" && !!Play.againSet?.has(id) }));
   Play.idx = 0; Play.results = []; Play.outcomes = [];
   if (!Play.queue.length) { location.hash = "#home"; toast("Nothing left for today."); return; }
@@ -1192,6 +1217,7 @@ function renderQuestion() {
   const bar = h("div", { class: "playbar" },
     h("a", { class: "icon-btn", href: "#home", title: "Stop and see stats", "aria-label": "Stop", html: ICON.close }),
     dots, ALLOW_PICK ? h("div", { class: "seg", role: "group", "aria-label": "Answer mode" }, segBtn("type", "Type"), segBtn("choice", "Pick")) : null,
+    h("button", { class: "icon-btn later-btn", type: "button", title: "Back of the line: show it after all the others", "aria-label": "Back of the line: show it after all the others", html: ICON.later, onpointerdown: (e) => e.preventDefault(), onclick: () => sendToBack(id) }),
     muteButton(),
     starButton(id, "icon-btn star-btn", (on) => {
       if (Play.answered && Play.onStar) Play.onStar(on);
@@ -1232,6 +1258,25 @@ function renderQuestion() {
   Play.els = { q, sentence, blankEl, controls, fb, en, word, pre, post, fillMeta, ruleEl };
   $("#view").replaceChildren(bar, q, controls, fb);
   if (input) setTimeout(() => input.focus(), 30);
+}
+/* Back of the line from the play bar: out of this round (before or after answering) and behind every other sentence.
+   Undo puts it back in line and, mid-round, shows it next. */
+function sendToBack(id) {
+  setBack(id, true);
+  for (let k = Play.queue.length - 1; k > Play.idx; k--) if (Play.queue[k].id === id) Play.queue.splice(k, 1);   // its repeat at the end of the round
+  const wasAnswered = Play.answered;
+  if (!wasAnswered) Play.queue.splice(Play.idx, 1);
+  const undo = () => {
+    setBack(id, false);
+    if (location.hash !== "#play" || Play.done) { toast("It's back in line."); return; }
+    Play.queue.splice(Play.idx + (Play.answered ? 1 : 0), 0, { id, retry: false });
+    if (Play.answered) { const nb = $("#next"); if (nb) nb.textContent = "Next"; } else renderQuestion();
+  };
+  toastAction("Sent to the back of the line. It comes back after all the others.", "Undo", undo);
+  if (wasAnswered) nextQuestion();
+  else if (Play.idx < Play.queue.length) { renderQuestion(); window.scrollTo(0, 0); }
+  else if (Play.results.length) renderSummary();
+  else location.hash = "#home";
 }
 function insertAtCursor(inp, ch) {
   if (!inp || Play.answered) return;
@@ -1499,10 +1544,11 @@ function nextQuestion() {
   else renderSummary();
 }
 function renderSummary() {
+  Play.done = true;
   playSfx("round");
   if (OFFLINE_BUILD) syncNow("round");
   const right = Play.results.filter((r) => r.ok).length;
-  const due = toReview(), nl = Math.min(newLeftToday(), unseen().length), starMode = Play.only === "star";
+  const due = toReview(), nl = Math.min(newLeftToday(), newPool().length), starMode = Play.only === "star";
   $("#view").replaceChildren(
     h("section", { class: "card today" }, h("div", { class: "eyebrow" }, starMode ? "Important sentences · round done" : "Round done"),
       h("h1", {}, right === Play.results.length ? "Perfeito!" : right >= Play.results.length * 0.7 ? "Muito bem!" : "Bora de novo!"),
@@ -1521,13 +1567,15 @@ document.addEventListener("keydown", (e) => {
 
 /* ---------- your sentences: search, and set any of them by hand ---------- */
 const Browse = { q: "", filter: "seen", shown: 40, open: null };
-const BROWSE_FILTERS = [["seen", "Seen"], ["star", "★ Important"], ["due", "Due now"], ["learning", "Learning"], ["mastered", "Mastered"], ["never", "Never shown again"], ["all", "All sentences"]];
+const BROWSE_FILTERS = [["seen", "Seen"], ["star", "★ Important"], ["due", "Due now"], ["learning", "Learning"], ["mastered", "Mastered"], ["never", "Never shown again"], ["back", "Back of the line"], ["all", "All sentences"]];
 function browseList() {
   const t = today(), terms = bare(Browse.q).split(" ").filter(Boolean);
   const keep = (s) => {
     const c = S.c[s.id], f = Browse.filter;
     if (f === "seen" && !c) return false;
     if (f === "star" && !isStarred(s.id)) return false;
+    if (f === "back" && !isBack(s.id)) return false;
+    if ((f === "due" || f === "learning" || f === "mastered") && isBack(s.id)) return false;
     if (f === "due" && !(c && c[1] <= t)) return false;
     if (f === "learning" && !(c && c[0] < 4)) return false;
     if (f === "mastered" && !(c && c[0] === 4 && c[1] < NEVER_DAY)) return false;
@@ -1537,13 +1585,15 @@ function browseList() {
     return terms.every((w) => hay.includes(w));
   };
   const list = SENT.filter(keep);
+  if (Browse.filter === "back") return list.sort((a, b) => S.back[a.id][1] - S.back[b.id][1]);
   if (Browse.filter !== "all") list.sort((a, b) => ((S.c[b.id] || [])[5] || 0) - ((S.c[a.id] || [])[5] || 0));   // last changed first
   return list;
 }
 function pipsSmall(m) {
   return h("span", { class: "pips sm", "aria-label": m == null ? "new" : `${m * 25}% mastered` }, [1, 2, 3, 4].map((n) => h("i", { class: m != null && m >= n ? "f" : "", html: ICON.check })));
 }
-function statusText(c) {
+function statusText(c, id) {
+  if (id && isBack(id)) return "At the back of the line";
   if (!c) return "New";
   const d = c[1] - today();
   return c[1] >= NEVER_DAY ? "Never comes back" : d <= 0 ? "Due now" : `Back ${whenText(d)}`;
@@ -1555,7 +1605,7 @@ function sentenceRow(s) {
   const head = h("button", { class: "srow-head", type: "button", "aria-expanded": String(open) },
     h("span", { class: "srow-pt", lang: "pt-BR" }, pre, h("b", { class: "pt" }, word), post),
     h("span", { class: "srow-en" }, s.en),
-    h("span", { class: "srow-meta" }, pipsSmall(c ? c[0] : null), h("span", {}, statusText(c)), c ? h("span", {}, `${c[3]}✓ ${c[4]}✗`) : null,
+    h("span", { class: "srow-meta" }, pipsSmall(c ? c[0] : null), h("span", {}, statusText(c, s.id)), c ? h("span", {}, `${c[3]}✓ ${c[4]}✗`) : null,
       isStarred(s.id) ? h("span", { class: "srow-star", title: "Marked important", "aria-label": "Marked important", html: ICON.star }) : null, h("span", { style: "margin-left:auto" }, s.level)));
   head.addEventListener("click", () => { const was = Browse.open; Browse.open = open ? null : s.id; li.replaceWith(sentenceRow(s)); if (was && was !== s.id) { const other = document.querySelector(`[data-sid="${was}"]`); if (other) other.replaceWith(sentenceRow(BYID[was])); } });
   li.dataset.sid = s.id;
@@ -1577,7 +1627,10 @@ function sentenceRow(s) {
     const listen = h("button", { class: "chip-btn play-only", type: "button", "aria-label": "Listen", html: ICON.speaker + " Listen", onclick: () => say(s.pt) });
     const star = h("button", { class: "chip-btn star" + (isStarred(s.id) ? " on" : ""), type: "button", "aria-pressed": String(isStarred(s.id)), html: ICON.star + (isStarred(s.id) ? "Important" : "Mark important") });
     star.addEventListener("click", () => { const on = !isStarred(s.id); setStar(s.id, on); const c2 = S.c[s.id]; after((on ? "Marked important, so it comes back twice as often." : "No longer marked important.") + (c2 ? ` ${statusText(c2)}.` : "")); });
-    li.append(h("div", { class: "srow-ctl" }, h("div", { class: "sched" }, star, not, yes, when, listen), msg));
+    const backOn = isBack(s.id);
+    const back = h("button", { class: "chip-btn" + (backOn ? " on" : ""), type: "button", "aria-pressed": String(backOn), html: ICON.later + (backOn ? " Bring it back in line" : " Back of the line") });
+    back.addEventListener("click", () => { setBack(s.id, !backOn); after(backOn ? (S.c[s.id] ? `Back in line. ${statusText(S.c[s.id], s.id)}.` : "Back in line with the new sentences.") : "Sent to the back of the line. It comes back after all the others."); });
+    li.append(h("div", { class: "srow-ctl" }, h("div", { class: "sched" }, star, not, yes, when, back, listen), msg));
   }
   return li;
 }
