@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="5527979d15">
+<meta name="mil-version" content="9b880b9c5f">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -155,6 +155,16 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .seg button { border: none; background: none; padding: 5px 11px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
 .seg button.on { background: var(--accent); color: var(--accent-ink); }
 .stage { display: grid; gap: 16px; justify-items: center; text-align: center; padding-block: 14px 2px; min-width: 0; }
+.star-btn { color: var(--muted); }
+.star-btn svg { width: 20px; height: 20px; fill: none; }
+.star-btn.on { color: var(--sun); border-color: var(--sun); background: var(--sun-soft); }
+.star-btn.on svg { fill: currentColor; animation: pop .25s ease-out; }
+@keyframes pop { 50% { transform: scale(1.3); } }
+.chip-btn.star svg { width: 16px; height: 16px; fill: none; vertical-align: -3px; margin-right: 4px; }
+.chip-btn.star.on { background: var(--sun-soft); border-color: var(--sun); color: var(--ink); }
+.chip-btn.star.on svg { fill: var(--sun); color: var(--sun); }
+.srow-star { display: inline-flex; color: var(--sun); }
+.srow-star svg { width: 15px; height: 15px; fill: currentColor; }
 .q-meta { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 12px; color: var(--muted); }
 .chip { font-size: 11px; letter-spacing: .06em; font-weight: 700; text-transform: uppercase; border-radius: 4px; padding: 1px 6px; background: var(--accent-soft); color: var(--accent); }
 .chip.new { background: var(--sun-soft); color: var(--ink); }
@@ -247,7 +257,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .sum-list .m { font-weight: 800; }
 .sum-list .m.ok { color: var(--good); }
 .sum-list .m.no { color: var(--bad); }
-.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 20; max-width: calc(100% - 32px); }
+.toast { pointer-events: none; position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 20; max-width: calc(100% - 32px); }
 .loading { color: var(--muted); padding-block: 40px; text-align: center; }
 @media (max-width: 400px) { .tile { padding: 10px; } .tile b { font-size: 21px; } .sentence, .ans-inp { font-size: 25px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -296,6 +306,7 @@ const ICON = {
   play: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>',
   close: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
   check: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.6 2.6L12 5.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  star: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2l2.4 5 5.5.7-4 3.8 1 5.4L10 14.5l-4.9 2.6 1-5.4-4-3.8 5.5-.7z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
   speaker: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor"/><path d="M13 7a4 4 0 0 1 0 6M15.5 4.5a7.5 7.5 0 0 1 0 11" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
 };
 let toastTimer;
@@ -437,9 +448,23 @@ function setByHand(id, m, days) {
   S.c[id] = [m, days === "never" ? NEVER_DAY : t + days, cur[2], cur[3], cur[4], Date.now(), t, "manual"];
   save(); renderPill(); syncSoon();
 }
+/* Marked as important (the star): S.star[id] = [1 on / 0 off, changed ms], kept apart from the card so it never
+   touches the schedule; the newest change wins when two copies merge. */
+const isStarred = (id) => !!(S.star && S.star[id] && S.star[id][0]);
+const starredIds = () => Object.keys(S.star || {}).filter((id) => BYID[id] && S.star[id][0]);
+function setStar(id, on) { if (!S.star) S.star = {}; S.star[id] = [on ? 1 : 0, Date.now()]; save(); syncSoon(); }
+/* A star toggle; keeps the keyboard up when tapped during a question (no focus change). */
+function starButton(id, cls, after) {
+  const b = h("button", { class: cls, type: "button", html: ICON.star });
+  const paint = () => { const on = isStarred(id); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); b.title = on ? "Marked important (tap to unmark)" : "Mark as important"; b.setAttribute("aria-label", b.title); };
+  b.addEventListener("pointerdown", (e) => e.preventDefault());
+  b.addEventListener("click", () => { const on = !isStarred(id); setStar(id, on); paint(); if (after) after(on); });
+  paint();
+  return b;
+}
 const SCHED_CHOICES = [["Review in…", ""], ["Later today", 0], ["Tomorrow", 1], ["In 3 days", 3], ["In a week", 7], ["In 2 weeks", 14], ["In a month", 30], ["In 3 months", 90], ["In 6 months", 180], ["Never (I know it)", "never"]];
 const daysText = () => { const t = T(); return `${t.right1}, ${t.right2}, ${t.right3}, then ${t.right4} day${t.right4 === 1 ? "" : "s"}`; };
-const blank = () => ({ v: 1, c: {}, log: {}, set: Object.assign({}, DEFAULT_SET), st: 0 });
+const blank = () => ({ v: 1, c: {}, log: {}, star: {}, set: Object.assign({}, DEFAULT_SET), st: 0 });
 let S = blank();
 try { const raw = lsGet("mil-frases-v1"); if (raw) { const p = JSON.parse(raw); S = Object.assign(blank(), p, { set: Object.assign({}, DEFAULT_SET, p.set || {}) }); } } catch (e) {}
 
@@ -448,6 +473,7 @@ function merge(a, b) {
   for (const src of [a, b]) {
     for (const [id, c] of Object.entries(src.c || {})) if (!out.c[id] || (c[5] || 0) > (out.c[id][5] || 0)) out.c[id] = c;
     for (const [d, l] of Object.entries(src.log || {})) { const cur = out.log[d] || [0, 0, 0]; out.log[d] = [Math.max(cur[0], l[0] || 0), Math.max(cur[1], l[1] || 0), Math.max(cur[2], l[2] || 0)]; }
+    for (const [id, x] of Object.entries(src.star || {})) if (!out.star[id] || (x[1] || 0) > (out.star[id][1] || 0)) out.star[id] = x;
   }
   const newer = (b.st || 0) > (a.st || 0) ? b : a;
   out.set = Object.assign({}, DEFAULT_SET, newer.set || {}); out.st = newer.st || 0;
@@ -690,6 +716,7 @@ function claudeBundle(list) {
   const seen = Object.keys(S.c).filter((id) => BYID[id]).length;
   const lines = [`MIL FRASES for Claude · ${list.length} answers · mastery ${pctText(masteryPct())} · ${seen} sentences seen · ${streak()}-day streak`,
     "time id ✓/✗ kind typed  (kind: first = first try, near = letters off, spanish, retry = end-of-round repeat; dontknow; counted = 'Count it')"];
+  const stars = starredIds(); if (stars.length) lines.push("marked important: " + stars.join(" "));
   for (const d of Object.keys(days).sort()) {
     lines.push(d);
     for (const x of days[d]) lines.push(`${new Date(x.t).toTimeString().slice(0, 5)} ${x.id} ${x.ok ? "✓" : "✗"} ${x.k}${x.off ? " off" + x.off : ""}${x.dk ? " dontknow" : ""}${x.ov ? " counted" : ""} ${x.a || "-"}`);
@@ -747,10 +774,15 @@ function renderHome() {
       h("button", { class: "btn primary small", type: "button", onclick: async () => { const p = installPrompt; installPrompt = null; try { await p.prompt(); } catch (e) {} renderHome(); } }, "Install")),
     h("p", { class: "note", style: "margin:0" }, "Adds it to your home screen and keeps it working with no internet.")) : null;
   const seenN = Object.keys(S.c).filter((id) => BYID[id]).length;
+  const starN = starredIds().length;
   const browseCard = h("section", { class: "card" },
     h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap" },
       h("div", {}, h("b", {}, "Your sentences"), h("div", { class: "note" }, `${seenN} seen. Search them, and set any of them by hand.`)),
-      h("a", { class: "btn small", href: "#sentences" }, "Open")));
+      h("a", { class: "btn small", href: "#sentences" }, "Open")),
+    h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:12px" },
+      h("div", {}, h("b", { class: "row", style: "gap:6px;flex-wrap:nowrap" }, h("span", { class: "srow-star", html: ICON.star }), starN ? `${starN} marked important` : "Important sentences"),
+        h("div", { class: "note" }, starN ? "Practice them any time, due or not." : "Tap the star at the top while you play to mark a sentence important.")),
+      starN ? h("button", { class: "btn small primary", type: "button", onclick: () => { Play.only = "star"; location.hash = "#play"; } }, "Practice") : null));
   $("#view").replaceChildren(...[todayCard, installCard, OFFLINE_BUILD ? renderPendingCard() : null, browseCard, ...renderStats(), renderMixups(), renderSettings()].filter(Boolean));
 }
 
@@ -968,11 +1000,12 @@ const keyToDay = (k) => Math.round(Date.parse(k + "T00:00:00Z") / 86400000);
 function exportJSON() {
   const progress = {};
   for (const [id, c] of Object.entries(S.c)) progress[id] = { mastery: c[0] * 25, due: dayKey(c[1]), seen: c[2], right: c[3], wrong: c[4], lastReview: c[5] ? new Date(c[5]).toISOString() : null };
+  for (const id of starredIds()) (progress[id] = progress[id] || {}).important = true;
   const daily = {};
   for (const [d, l] of Object.entries(S.log)) daily[d] = { done: l[0], right: l[1], new: l[2] };
   return JSON.stringify({
     format: "mil-frases", version: 1, exported: new Date().toISOString(),
-    about: "Brazilian Portuguese cloze sentences with spaced-repetition progress. Each sentence: pt (Portuguese), en (English), cloze (the missing word), alts (other accepted answers), opts (3 wrong choices), level (A1/A2/B1), why (explanation of the missing word), w (word card: root, meaning, pos, form; for verbs tense and forms for eu / você-ele / nós / vocês-eles), tip. progress[id]: mastery 0–100 in steps of 25, due = next review date, seen/right/wrong counts. daily[date]: sentences done, right, new.",
+    about: "Brazilian Portuguese cloze sentences with spaced-repetition progress. Each sentence: pt (Portuguese), en (English), cloze (the missing word), alts (other accepted answers), opts (3 wrong choices), level (A1/A2/B1), why (explanation of the missing word), w (word card: root, meaning, pos, form; for verbs tense and forms for eu / você-ele / nós / vocês-eles), tip. progress[id]: mastery 0–100 in steps of 25, due = next review date, seen/right/wrong counts, important = marked important by the learner. daily[date]: sentences done, right, new.",
     schedule: { rules: "Each right answer in a row adds 25% mastery (4 in a row = 100%); a new sentence right on first sight is 100% at once; any miss resets to 0% and is repeated at the end of the round until right once.", daysUntilShownAgain: Object.fromEntries(TIMING_ROWS.filter((r) => r[1]).map(([k, label]) => [label, T()[k]])) },
     settings: S.set, sentences: SENT, progress, daily,
     answers: allAnswers().map((e) => ({ time: new Date(e.t).toISOString(), id: e.id, answer: e.a, right: !!e.ok, attempt: e.k, mode: e.m, lettersOff: e.off || 0, dontKnow: !!e.dk, countedByYou: !!e.ov })),
@@ -1049,12 +1082,22 @@ async function importBackup(input) {
 /* ---------- play ---------- */
 const ALLOW_PICK = false;                       // "Pick from 4" is hidden for now; set true to bring it back
 const answerMode = () => (ALLOW_PICK ? S.set.mode : "type");
-const Play = { queue: [], idx: 0, results: [], answered: false, extraNew: 0, cur: null };
+const Play = { queue: [], idx: 0, results: [], answered: false, extraNew: 0, cur: null, only: null };
+/* The important ones to practice: soonest due first (never-again ones last), then the least mastered. */
+function starRoundIds() {
+  const t = today(), due = (id) => (S.c[id] ? S.c[id][1] : t), m = (id) => (S.c[id] ? S.c[id][0] : -1);
+  return starredIds().sort((x, y) => due(x) - due(y) || m(x) - m(y) || ORDER[x] - ORDER[y]);
+}
 function startRound() {
-  const reviews = dueIds();
-  const fresh = unseen().slice(0, newLeftToday() + Play.extraNew).map((s) => s.id);
+  let ids;
+  if (Play.only === "star") ids = starRoundIds();
+  else {
+    const reviews = dueIds();
+    const fresh = unseen().slice(0, newLeftToday() + Play.extraNew).map((s) => s.id);
+    ids = [...reviews, ...fresh];
+  }
   Play.extraNew = 0;
-  Play.queue = [...reviews, ...fresh].slice(0, 10).map((id) => ({ id, retry: false }));
+  Play.queue = ids.slice(0, 10).map((id) => ({ id, retry: false }));
   Play.idx = 0; Play.results = []; Play.outcomes = [];
   if (!Play.queue.length) { location.hash = "#home"; toast("Nothing left for today."); return; }
   renderQuestion();
@@ -1073,7 +1116,8 @@ function renderQuestion() {
   const segBtn = (m, label) => h("button", { type: "button", class: S.set.mode === m ? "on" : "", onclick: () => { if (Play.answered) return; S.set.mode = m; S.st = Date.now(); save(); renderQuestion(); } }, label);
   const bar = h("div", { class: "playbar" },
     h("a", { class: "icon-btn", href: "#home", title: "Stop and see stats", "aria-label": "Stop", html: ICON.close }),
-    dots, ALLOW_PICK ? h("div", { class: "seg", role: "group", "aria-label": "Answer mode" }, segBtn("type", "Type"), segBtn("choice", "Pick")) : null);
+    dots, ALLOW_PICK ? h("div", { class: "seg", role: "group", "aria-label": "Answer mode" }, segBtn("type", "Type"), segBtn("choice", "Pick")) : null,
+    starButton(id, "icon-btn star-btn", (on) => { if (on && !lsGet("mil-star-hint")) { lsSet("mil-star-hint", "1"); toast("Marked important. Practice them from the home screen."); } }));
   // Mastery as four circles (filled = right in a row); "New" or "Try again" before answering. Refreshed after the answer.
   const metaSlot = h("span", { class: "meta-slot" });
   const fillMeta = () => { const c = S.c[id]; metaSlot.replaceChildren(!Play.answered && item.retry ? h("span", { class: "chip again" }, "Try again") : c ? h("span", { class: "pips", title: `${c[0] * 25}% mastered`, "aria-label": `${c[0] * 25}% mastered` }, [1, 2, 3, 4].map((n) => h("i", { class: c[0] >= n ? "f" : "", html: ICON.check }))) : h("span", { class: "chip new" }, "New")); };
@@ -1336,13 +1380,14 @@ function renderSummary() {
   playSfx("round");
   if (OFFLINE_BUILD) syncNow("round");
   const right = Play.results.filter((r) => r.ok).length;
-  const due = dueIds().length, nl = Math.min(newLeftToday(), unseen().length);
+  const due = dueIds().length, nl = Math.min(newLeftToday(), unseen().length), starMode = Play.only === "star";
   $("#view").replaceChildren(
-    h("section", { class: "card today" }, h("div", { class: "eyebrow" }, "Round done"),
+    h("section", { class: "card today" }, h("div", { class: "eyebrow" }, starMode ? "Important sentences · round done" : "Round done"),
       h("h1", {}, right === Play.results.length ? "Perfeito!" : right >= Play.results.length * 0.7 ? "Muito bem!" : "Bora de novo!"),
       h("div", { class: "counts" }, h("div", {}, h("b", {}, `${right}/${Play.results.length}`), h("span", {}, "right first try")), h("div", {}, h("b", {}, pctText(masteryPct())), h("span", {}, "total mastery")), h("div", {}, h("b", {}, due + nl), h("span", {}, "left today"))),
       h("ul", { class: "sum-list" }, Play.results.map((r) => { const s = BYID[r.id]; return h("li", {}, h("span", { class: "m " + (r.ok ? "ok" : "no") }, r.ok ? "✓" : "✗"), h("span", { html: (r.ok ? "" : `<span class="note">got it on try ${r.tries} · </span>`) + esc(s.pt).replace(new RegExp(`(^|[^\\p{L}])(${s.cloze.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})(?![\\p{L}])`, "iu"), '$1<b class="pt">$2</b>') })); })),
-      due + nl ? h("button", { class: "btn primary big", type: "button", onclick: startRound }, "Next round") : h("p", { class: "note", style: "margin:0" }, "That's everything for today. Come back tomorrow for your reviews."),
+      starMode ? (starredIds().length ? h("button", { class: "btn primary big", type: "button", onclick: startRound }, "Practice the important ones again") : null)
+        : due + nl ? h("button", { class: "btn primary big", type: "button", onclick: startRound }, "Next round") : h("p", { class: "note", style: "margin:0" }, "That's everything for today. Come back tomorrow for your reviews."),
       h("a", { class: "btn", href: "#home" }, "See my stats")));
   window.scrollTo(0, 0);
 }
@@ -1354,12 +1399,13 @@ document.addEventListener("keydown", (e) => {
 
 /* ---------- your sentences: search, and set any of them by hand ---------- */
 const Browse = { q: "", filter: "seen", shown: 40, open: null };
-const BROWSE_FILTERS = [["seen", "Seen"], ["due", "Due now"], ["learning", "Learning"], ["mastered", "Mastered"], ["never", "Never shown again"], ["all", "All sentences"]];
+const BROWSE_FILTERS = [["seen", "Seen"], ["star", "★ Important"], ["due", "Due now"], ["learning", "Learning"], ["mastered", "Mastered"], ["never", "Never shown again"], ["all", "All sentences"]];
 function browseList() {
   const t = today(), terms = bare(Browse.q).split(" ").filter(Boolean);
   const keep = (s) => {
     const c = S.c[s.id], f = Browse.filter;
     if (f === "seen" && !c) return false;
+    if (f === "star" && !isStarred(s.id)) return false;
     if (f === "due" && !(c && c[1] <= t)) return false;
     if (f === "learning" && !(c && c[0] < 4)) return false;
     if (f === "mastered" && !(c && c[0] === 4 && c[1] < NEVER_DAY)) return false;
@@ -1387,7 +1433,8 @@ function sentenceRow(s) {
   const head = h("button", { class: "srow-head", type: "button", "aria-expanded": String(open) },
     h("span", { class: "srow-pt", lang: "pt-BR" }, pre, h("b", { class: "pt" }, word), post),
     h("span", { class: "srow-en" }, s.en),
-    h("span", { class: "srow-meta" }, pipsSmall(c ? c[0] : null), h("span", {}, statusText(c)), c ? h("span", {}, `${c[3]}✓ ${c[4]}✗`) : null, h("span", { style: "margin-left:auto" }, s.level)));
+    h("span", { class: "srow-meta" }, pipsSmall(c ? c[0] : null), h("span", {}, statusText(c)), c ? h("span", {}, `${c[3]}✓ ${c[4]}✗`) : null,
+      isStarred(s.id) ? h("span", { class: "srow-star", title: "Marked important", "aria-label": "Marked important", html: ICON.star }) : null, h("span", { style: "margin-left:auto" }, s.level)));
   head.addEventListener("click", () => { const was = Browse.open; Browse.open = open ? null : s.id; li.replaceWith(sentenceRow(s)); if (was && was !== s.id) { const other = document.querySelector(`[data-sid="${was}"]`); if (other) other.replaceWith(sentenceRow(BYID[was])); } });
   li.dataset.sid = s.id;
   li.append(head);
@@ -1406,7 +1453,9 @@ function sentenceRow(s) {
       after(d === "never" ? "It won't come back (counted as known)." : `Next review ${whenText(d)}.`);
     });
     const listen = h("button", { class: "chip-btn play-only", type: "button", "aria-label": "Listen", html: ICON.speaker + " Listen", onclick: () => say(s.pt) });
-    li.append(h("div", { class: "srow-ctl" }, h("div", { class: "sched" }, not, yes, when, listen), msg));
+    const star = h("button", { class: "chip-btn star" + (isStarred(s.id) ? " on" : ""), type: "button", "aria-pressed": String(isStarred(s.id)), html: ICON.star + (isStarred(s.id) ? "Important" : "Mark important") });
+    star.addEventListener("click", () => { const on = !isStarred(s.id); setStar(s.id, on); after(on ? "Marked important." : "No longer marked important."); });
+    li.append(h("div", { class: "srow-ctl" }, h("div", { class: "sched" }, star, not, yes, when, listen), msg));
   }
   return li;
 }
@@ -1423,7 +1472,8 @@ function renderSentences() {
     count.textContent = `${list.length} sentence${list.length === 1 ? "" : "s"}`;
     ul.replaceChildren(...list.slice(0, Browse.shown).map(sentenceRow));
     more.hidden = list.length <= Browse.shown;
-    if (!list.length) ul.replaceChildren(h("li", { class: "note", style: "padding:8px 2px" }, Browse.filter === "seen" && !Browse.q ? "Nothing seen yet. Play a round first." : "Nothing matches."));
+    if (!list.length) ul.replaceChildren(h("li", { class: "note", style: "padding:8px 2px" }, Browse.q ? "Nothing matches." : Browse.filter === "seen" ? "Nothing seen yet. Play a round first."
+      : Browse.filter === "star" ? "Nothing marked important yet. Tap the star at the top while you play, or open a sentence here and tap Mark important." : "Nothing matches."));
   };
   let tmr = null;
   input.addEventListener("input", () => { clearTimeout(tmr); tmr = setTimeout(() => { Browse.q = input.value; Browse.shown = 40; Browse.open = null; draw(); }, 150); });
@@ -1438,6 +1488,7 @@ function renderSentences() {
 /* ---------- routing ---------- */
 function route() {
   renderPill();
+  if (location.hash !== "#play") Play.only = null;
   if (!SENT.length) return;
   if (location.hash === "#play") startRound();
   else if (location.hash === "#sentences") { renderSentences(); window.scrollTo(0, 0); }
