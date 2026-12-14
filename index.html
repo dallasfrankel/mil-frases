@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="144ffd2cab">
+<meta name="mil-version" content="01a7b9630c">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -349,6 +349,8 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .filled-line.ok { background: var(--good-soft); }
 .filled-line.no { background: var(--bad-soft); }
 .tr-ans { font-size: 22px; text-align: left; }
+.trans-out { font: 600 22px/1.4 var(--font-display); min-height: 1.4em; overflow-wrap: anywhere; }
+.trans-out.wait { color: var(--muted); font-weight: 500; }
 .sentence.tr-part { font-size: 22px; text-align: left; line-height: 1.8; }
 .tr-part .ans-inp { font-size: 22px; }
 .tr-ans .focus { color: var(--accent); }
@@ -1078,6 +1080,7 @@ function renderHome() {
     roundOpen() ? h("a", { class: "btn primary big", href: "#play" }, "Back to your round")
       : due + nl ? h("a", { class: "btn primary big", href: "#play" }, tl[0] ? "Keep going" : "Start a round of 10")
       : h("div", { class: "row" }, h("button", { class: "btn primary big", type: "button", onclick: () => { Play.extraNew = 10; location.hash = "#play"; } }, "Learn 10 more new sentences")),
+    h("a", { class: "btn", href: "#translate" }, "Translate: type Portuguese, see the English"),
     h("p", { class: "note", style: "margin:0" }, `Get a sentence right 4 times in a row and it's mastered (a new one you get right the very first time is mastered at once). Reviews come back after ${daysText()} (half that for ★ important ones, a month at most). Misses repeat at the end of the round until you get them, come back later today (mixed in with new ones, at most half a round), then ${whenText(T().wrong)}. Change the timing in Settings.`));
   const installCard = OFFLINE_BUILD && installPrompt ? h("section", { class: "card" },
     h("div", { class: "row", style: "justify-content:space-between" }, h("b", {}, "Install Mil Frases"),
@@ -3113,6 +3116,97 @@ function renderLesson(n) {
   updateScore(n); if (d.extra?.length) updateScore(n + "x");
 }
 
+/* ---------- translate: type Portuguese, see what it means in English; works offline after one download ----------
+   Firefox's translation engine (Bergamot: @browsermt/bergamot-translator 0.4.9 from jsDelivr, MPL-2.0) and its Portuguese →
+   English model (bergamot.s3.amazonaws.com). Every file is pinned by its SHA-256, kept in the browser's cache storage
+   (TR_CACHE, which app updates don't clear) and run from there as blob URLs, so after the first download it needs no
+   internet. The engine is patched in two places to load its worker, glue script and WASM from those blobs. */
+const TR_CDN = "https://cdn.jsdelivr.net/npm/@browsermt/bergamot-translator@0.4.9/", TR_MODELS = "https://bergamot.s3.amazonaws.com/models/pten/";
+const TR_FILES = {
+  translator: [TR_CDN + "translator.js", "sha256-tG8Mz4NDksrwl89O7ZaNcuPsioVfqqvhtXvMX2YZlKU="],
+  worker: [TR_CDN + "worker/translator-worker.js", "sha256-kCV6+e4HWJg1Ab3Od8p+wWjNc2DUaJKYwgqBsCUda2I="],
+  glue: [TR_CDN + "worker/bergamot-translator-worker.js", "sha256-dIskGEGKL/xucHIa6xAJjY5vtYnqFWuR9K6Lw0kNj3o="],
+  wasm: [TR_CDN + "worker/bergamot-translator-worker.wasm", "sha256-laK1jdZ3O/Gz80XXH5FJkoufdfTsnJBkwLPkLCmGcbI="],
+  model: [TR_MODELS + "model.pten.intgemm.alphas.bin", "sha256-bDt68BdyAioZcSQQxjNCulgUaMLxqsNNdIhAnEBD5pc="],
+  lex: [TR_MODELS + "lex.50.50.pten.s2t.bin", "sha256-IS7QrkSm+SDNbRfKAvClI7psSw71B4rjEMILxMUUhMU="],
+  vocab: [TR_MODELS + "vocab.pten.spm", "sha256-g4mXnjyWVoiweutxKn5EQG5dzbK4QIcinSb8xxRIxO0="],
+};
+const TR_CACHE = "mil-translate-1", TR_MB = 17;   // what it downloads, compressed
+const Tr = { engine: null, loading: null, text: "", timer: null };
+async function trDownloaded() {
+  try { const c = await caches.open(TR_CACHE); return (await Promise.all(Object.values(TR_FILES).map(([u]) => c.match(u)))).every(Boolean); } catch (e) { return false; }
+}
+async function trFile(key) {
+  const [url, integrity] = TR_FILES[key];
+  let c = null; try { c = await caches.open(TR_CACHE); } catch (e) {}
+  let res = c ? await c.match(url) : null;
+  if (!res) {
+    res = await fetch(url, { integrity, credentials: "omit", cache: "no-store" });
+    if (!res.ok) throw new Error(`${key}: ${res.status}`);
+    if (c) await c.put(url, res.clone());
+  }
+  return res.blob();
+}
+function trLoad(onFile) {
+  if (Tr.loading) return Tr.loading;
+  Tr.loading = (async () => {
+    const keys = Object.keys(TR_FILES); let n = 0;
+    const b = Object.fromEntries(await Promise.all(keys.map((k) => trFile(k).then((x) => { onFile && onFile(++n, keys.length); return [k, x]; }))));
+    try { navigator.storage?.persist?.(); } catch (e) {}
+    const blobUrl = (data, type) => URL.createObjectURL(new Blob([data], { type }));
+    const patch = (src, from, to) => { if (!src.includes(from)) throw new Error("translator engine changed: " + from); return src.replace(from, to); };
+    const wasmUrl = blobUrl(b.wasm, "application/wasm"), glueUrl = blobUrl(b.glue, "text/javascript");
+    let worker = patch(await b.worker.text(), "new URL('./bergamot-translator-worker.wasm', self.location)", JSON.stringify(wasmUrl));
+    worker = patch(worker, "self.importScripts('bergamot-translator-worker.js')", `self.importScripts(${JSON.stringify(glueUrl)})`);
+    globalThis.__milTranslatorWorker = blobUrl(worker, "text/javascript");
+    const mod = patch(await b.translator.text(), "new Worker(new URL('./worker/translator-worker.js', import.meta.url))", "new Worker(globalThis.__milTranslatorWorker)");
+    const file = (k) => ({ name: blobUrl(b[k], "application/octet-stream"), size: b[k].size, expectedSha256Hash: null });
+    const registry = blobUrl(JSON.stringify({ pten: { model: file("model"), lex: file("lex"), vocab: file("vocab") } }), "application/json");
+    const { LatencyOptimisedTranslator } = await import(blobUrl(mod, "text/javascript"));
+    const engine = new LatencyOptimisedTranslator({ registryUrl: registry, pivotLanguage: null, downloadTimeout: 0 });
+    await engine.worker;
+    await engine.translate({ from: "pt", to: "en", text: "Oi", html: false });     // loads the model now, not on the first word
+    return (Tr.engine = engine);
+  })();
+  Tr.loading.catch(() => { Tr.loading = null; });
+  return Tr.loading;
+}
+function renderTranslate() {
+  const view = $("#view");
+  const box = h("textarea", { class: "tr-inp", lang: "pt-BR", rows: 3, placeholder: "Digite em português…", "aria-label": "Portuguese to translate", autocapitalize: "sentences", spellcheck: "false" });
+  box.value = Tr.text;
+  const out = h("div", { class: "trans-out wait", lang: "en", "aria-live": "polite" });
+  const status = h("p", { class: "note", style: "margin:0" });
+  const dl = h("button", { class: "btn primary", type: "button", hidden: true }, `Download the translator (about ${TR_MB} MB, once)`);
+  const hear = h("button", { class: "icon-btn", type: "button", title: "Hear it", "aria-label": "Hear the Portuguese", html: ICON.speaker, onclick: () => { if (norm(box.value)) say(box.value); } });
+  let seq = 0;
+  const run = async () => {
+    const text = box.value.trim(); Tr.text = box.value;
+    if (!text) { out.textContent = Tr.engine ? "The English shows here." : ""; out.className = "trans-out wait"; return; }
+    if (!Tr.engine) return;
+    const my = ++seq; out.className = "trans-out wait"; if (!out.textContent || out.textContent === "The English shows here.") out.textContent = "…";
+    try { const r = await Tr.engine.translate({ from: "pt", to: "en", text, html: false }); if (my === seq) { out.textContent = r.target.text; out.className = "trans-out"; } }
+    catch (e) { if (my === seq && !/Superseded|Cancelled/.test(e && e.constructor && e.constructor.name || "")) { out.textContent = "That didn't translate. Try again."; } }
+  };
+  box.addEventListener("input", () => { clearTimeout(Tr.timer); Tr.timer = setTimeout(run, 250); });
+  const start = () => {
+    dl.hidden = true; status.textContent = "Getting the translator ready…";
+    trLoad((n, of) => { status.textContent = `Downloading the translator: ${n} of ${of} files…`; })
+      .then(() => { status.textContent = "Works with no internet now."; run(); if (!box.value) out.textContent = "The English shows here."; box.focus(); })
+      .catch((e) => { dl.hidden = false; dl.textContent = "Try again"; status.textContent = navigator.onLine === false ? "You're offline: the first download needs internet once." : `The translator didn't load (${e && e.message || e}).${OFFLINE_BUILD ? "" : " It works in the Mil Frases app you installed from the website."}`; });
+  };
+  dl.addEventListener("click", start);
+  view.replaceChildren(h("div", { class: "lsn" }, h("a", { class: "link-btn", href: "#home", style: "justify-self:start" }, "← Home"),
+    h("section", { class: "card", style: "display:grid;gap:12px" },
+      h("div", { class: "eyebrow" }, "Translate"), h("h1", { style: "font-size:26px" }, "What does it mean?"),
+      h("p", { class: "note", style: "margin:0" }, "Type anything in Portuguese and see it in English. It runs on your phone, so it works with no internet."),
+      h("div", { class: "tr-box" }, box, h("div", { class: "row", style: "justify-content:space-between;align-items:center" }, h("span", { class: "eyebrow" }, "English"), hear), out),
+      dl, status)));
+  if (Tr.engine) { status.textContent = "Works with no internet."; run(); if (!box.value) out.textContent = "The English shows here."; }
+  else trDownloaded().then((have) => { if (have || Tr.loading) start(); else { dl.hidden = false; status.textContent = "The first time, it downloads the translator; after that it works offline."; } });
+  setTimeout(() => box.focus(), 50);
+}
+
 /* ---------- routing ---------- */
 function route() {
   renderPill();
@@ -3134,6 +3228,7 @@ function route() {
     else { Play.resumeAt = null; startRound(); }
   }
   else if (location.hash === "#sentences") { renderSentences(); window.scrollTo(0, 0); }
+  else if (location.hash === "#translate") { renderTranslate(); window.scrollTo(0, 0); }
   else if (location.hash === "#lessons") { renderLessons(); window.scrollTo(0, 0); }
   else if (/^#topics(-[a-z]+)?$/.test(location.hash)) { window.scrollTo(0, 0); renderTopicsPage(location.hash.slice(8)); }
   else if (/^#lesson-\d+$/.test(location.hash)) { hush(); renderLesson(+location.hash.slice(8)); window.scrollTo(0, 0); }
