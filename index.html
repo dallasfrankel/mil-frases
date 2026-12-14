@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="7622a65bc9">
+<meta name="mil-version" content="260900cbb8">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -969,7 +969,7 @@ function renderSettings() {
       h("label", { for: "set-audio" }, "Read the sentence aloud after you answer", chk("set-audio", "audio")),
       h("label", { for: "set-sounds" }, "Sounds when you're right", (() => { const c = chk("set-sounds", "sounds"); c.addEventListener("change", () => { if (c.checked) playSfx("right"); }); return c; })()),
       h("label", { for: "set-en" }, "Show the English right away", chk("set-en", "showEn")),
-      h("label", { for: "set-rules" }, "Show the Spanish → Portuguese rule above the sentence", chk("set-rules", "rules")),
+      h("label", { for: "set-rules" }, "Show the Spanish → Portuguese rule after you answer", chk("set-rules", "rules")),
       h("label", { for: "set-accents" }, "Accents", accentSel),
       h("label", { for: "set-voice" }, "Voice", voice),
       h("p", { class: "note", style: "margin:0" }, Store.mode === "cloud" ? "Progress is saved to your Claude account, so phone and computer stay in sync."
@@ -1175,8 +1175,9 @@ function renderQuestion() {
   const fillMeta = () => { const c = S.c[id]; metaSlot.replaceChildren(!Play.answered && item.retry ? h("span", { class: "chip again" }, "Try again") : !Play.answered && item.again ? h("span", { class: "chip again" }, "Missed earlier today") : c ? h("span", { class: "pips", title: `${c[0] * 25}% mastered`, "aria-label": `${c[0] * 25}% mastered` }, [1, 2, 3, 4].map((n) => h("i", { class: c[0] >= n ? "f" : "", html: ICON.check }))) : h("span", { class: "chip new" }, "New")); };
   fillMeta();
   const meta = h("div", { class: "q-meta" }, h("span", { class: "chip" }, s.level), metaSlot);
-  // The course rule the missing word follows, small above everything (Settings can turn it off).
-  const ruleEl = s.sp && S.set.rules !== false && ruleText(s, false) ? h("div", { class: "rule-line", lang: "es", title: "Spanish → Portuguese rule from the course" }, ruleText(s, false)) : null;
+  // The course rule the missing word follows, small above everything, shown once you've answered (Settings can turn it off).
+  // Its space is kept while hidden, so the sentence doesn't move when it appears.
+  const ruleEl = s.sp && S.set.rules !== false && ruleText(s, true) ? h("div", { class: "rule-line", lang: "es", title: "Spanish → Portuguese rule from the course", style: "visibility:hidden" }, ruleText(s, true)) : null;
   const en = h("div", { class: "en" + (S.set.showEn ? "" : " hidden"), title: S.set.showEn ? "" : "Tap to show the English", onclick: (e) => e.currentTarget.classList.remove("hidden") }, s.en);
   const fb = h("div", { class: "fb-wrap", "aria-live": "polite" });
   let input = null, blankEl;
@@ -1302,7 +1303,7 @@ function finish(ok, info) {
   if (!ok) { requeued = { id: s.id, retry: true }; Play.queue.push(requeued); }
   const { q, sentence, controls, fb, en, word, pre, post, fillMeta, ruleEl } = Play.els;
   en.classList.remove("hidden");
-  if (ruleEl) ruleEl.textContent = ruleText(s, true);
+  if (ruleEl) ruleEl.style.visibility = "";
   // Right with one of the other accepted answers: show that one in the sentence (in the sentence's capitalisation).
   const usedAlt = ok && info.matched && norm(info.matched) !== norm(s.cloze);
   const shown = usedAlt ? (/^\p{Lu}/u.test(word) ? info.matched[0].toUpperCase() + info.matched.slice(1) : info.matched) : word;
