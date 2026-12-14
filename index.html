@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="973a58d527">
+<meta name="mil-version" content="6bc32135b4">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -165,6 +165,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .chip-btn.star.on svg { fill: var(--sun); color: var(--sun); }
 .srow-star { display: inline-flex; color: var(--sun); }
 .srow-star svg { width: 15px; height: 15px; fill: currentColor; }
+.rule-line { font-size: 12.5px; font-weight: 600; color: var(--sea); line-height: 1.35; margin-bottom: -8px; max-width: 100%; overflow-wrap: anywhere; }
 .q-meta { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 12px; color: var(--muted); }
 .chip { font-size: 11px; letter-spacing: .06em; font-weight: 700; text-transform: uppercase; border-radius: 4px; padding: 1px 6px; background: var(--accent-soft); color: var(--accent); }
 .chip.new { background: var(--sun-soft); color: var(--ink); }
@@ -430,7 +431,7 @@ const PRESETS = {
   standard: { newRight: 90, newWrong: 1, right1: 1, right2: 4, right3: 10, right4: 30, wrong: 1, checkup: 90, wrongMastered: 1 },
   slower: { newRight: 180, newWrong: 1, right1: 2, right2: 7, right3: 21, right4: 60, wrong: 1, checkup: 180, wrongMastered: 2 },
 };
-const DEFAULT_SET = { perDay: 25, mode: "type", audio: true, showEn: true, accents: "ignore", sounds: true };
+const DEFAULT_SET = { perDay: 25, mode: "type", audio: true, showEn: true, accents: "ignore", sounds: true, rules: true };
 function T() {   // the current timing; also reads the short-lived days/masteredDays/missDays settings
   const t = Object.assign({}, PRESETS.standard), st = S.set;
   if (Array.isArray(st.days) && st.days.length === 4) [t.right1, t.right2, t.right3, t.right4] = st.days;
@@ -954,6 +955,7 @@ function renderSettings() {
       h("label", { for: "set-audio" }, "Read the sentence aloud after you answer", chk("set-audio", "audio")),
       h("label", { for: "set-sounds" }, "Sounds when you're right", (() => { const c = chk("set-sounds", "sounds"); c.addEventListener("change", () => { if (c.checked) playSfx("right"); }); return c; })()),
       h("label", { for: "set-en" }, "Show the English right away", chk("set-en", "showEn")),
+      h("label", { for: "set-rules" }, "Show the Spanish → Portuguese rule above the sentence", chk("set-rules", "rules")),
       h("label", { for: "set-accents" }, "Accents", accentSel),
       h("label", { for: "set-voice" }, "Voice", voice),
       h("p", { class: "note", style: "margin:0" }, Store.mode === "cloud" ? "Progress is saved to your Claude account, so phone and computer stay in sync."
@@ -1116,6 +1118,24 @@ function startRound() {
   if (!Play.queue.length) { location.hash = "#home"; toast("Nothing left for today."); return; }
   renderQuestion();
 }
+/* The course's Spanish → Portuguese rules (Bora Falar Português): label and the day that teaches it. Each sentence whose
+   missing word follows some of them has sp = { r: [keys], es: Spanish word, pt: Portuguese word if not the missing one }
+   (added by src/add-rules.mjs, which uses the same keys). */
+const SPANISH_RULES = {
+  "h-f": ["h → f", 2], "ll-ch": ["ll → ch", 2], "j-lh": ["j → lh", 2], "pl-pr": ["pl → pr", 2], "bl-br": ["bl → br", 2], "fl-fr": ["fl → fr", 2],
+  "n-": ["n drops out", 2], "l-": ["l drops out", 2], "ue-o": ["ue → o", 2], "ie-e": ["ie → e", 2],
+  cion: ["-ción → -ção", 2], dad: ["-dad → -dade", 2], ble: ["-ble → -vel", 2], on: ["-ón → -ão", 2], ana: ["-ana → -ã", 2], nh: ["ñ → nh", 2],
+  "e-ei": ["-é → -ei", 8], "o-ou": ["-ó → -ou", 8], "io-eu": ["-ió → -eu", 8], "io-iu": ["-ió → -iu", 8], aron: ["-aron → -aram", 8],
+  aba: ["-aba → -ava", 9], aje: ["-aje → -agem", 11],
+};
+/* "ll → ch · -ó → -ou": the rules, each day's group followed by (Day N); after you answer, the Spanish word in front. */
+function ruleText(s, answered) {
+  const sp = s.sp, groups = [];
+  for (const k of sp.r) { const r = SPANISH_RULES[k]; if (!r) continue; let g = groups.find((x) => x.day === r[1]); if (!g) groups.push((g = { day: r[1], labels: [] })); g.labels.push(r[0]); }
+  if (!groups.length) return "";
+  const rules = groups.map((g) => `${g.labels.join(" · ")} (Day ${g.day})`).join(" · ");
+  return answered && sp.es ? `${sp.es} → ${sp.pt || s.cloze.toLowerCase()}: ${rules}` : rules;
+}
 function splitSentence(pt, cloze) {
   const re = /[\p{L}\p{N}'-]+/gu; let m;
   while ((m = re.exec(pt))) if (m[0].toLowerCase() === cloze.toLowerCase()) return [pt.slice(0, m.index), m[0], pt.slice(m.index + m[0].length)];
@@ -1140,6 +1160,8 @@ function renderQuestion() {
   const fillMeta = () => { const c = S.c[id]; metaSlot.replaceChildren(!Play.answered && item.retry ? h("span", { class: "chip again" }, "Try again") : c ? h("span", { class: "pips", title: `${c[0] * 25}% mastered`, "aria-label": `${c[0] * 25}% mastered` }, [1, 2, 3, 4].map((n) => h("i", { class: c[0] >= n ? "f" : "", html: ICON.check }))) : h("span", { class: "chip new" }, "New")); };
   fillMeta();
   const meta = h("div", { class: "q-meta" }, h("span", { class: "chip" }, s.level), metaSlot);
+  // The course rule the missing word follows, small above everything (Settings can turn it off).
+  const ruleEl = s.sp && S.set.rules !== false && ruleText(s, false) ? h("div", { class: "rule-line", lang: "es", title: "Spanish → Portuguese rule from the course" }, ruleText(s, false)) : null;
   const en = h("div", { class: "en" + (S.set.showEn ? "" : " hidden"), title: S.set.showEn ? "" : "Tap to show the English", onclick: (e) => e.currentTarget.classList.remove("hidden") }, s.en);
   const fb = h("div", { class: "fb-wrap", "aria-live": "polite" });
   let input = null, blankEl;
@@ -1148,7 +1170,7 @@ function renderQuestion() {
     blankEl = input;
   } else blankEl = h("span", { class: "blank", style: `width:${Math.max(4, word.length + 1)}ch` }, word);
   const sentence = h("div", { class: "sentence", lang: "pt-BR" }, pre, blankEl, post);
-  const q = h("section", { class: "stage" }, meta, sentence, en);
+  const q = h("section", { class: "stage" }, ruleEl, meta, sentence, en);
   const controls = h("div", { style: "display:grid;gap:10px" });
   if (mode === "type") {
     const accents = h("div", { class: "accents", "aria-label": "Accented letters" }, ["á", "â", "ã", "à", "é", "ê", "í", "ó", "ô", "õ", "ú", "ç"].map((ch) => h("button", { type: "button", tabindex: -1, onpointerdown: (e) => { e.preventDefault(); insertAtCursor(input, ch); } , onclick: (e) => { if (e.detail === 0) insertAtCursor(input, ch); } }, ch)));
@@ -1164,7 +1186,7 @@ function renderQuestion() {
     const grid = h("div", { class: "choices" }, opts.map((o, k) => h("button", { type: "button", "data-k": k + 1, onclick: () => answerChoice(o, grid) }, o)));
     controls.append(grid);
   }
-  Play.els = { q, sentence, blankEl, controls, fb, en, word, pre, post, fillMeta };
+  Play.els = { q, sentence, blankEl, controls, fb, en, word, pre, post, fillMeta, ruleEl };
   $("#view").replaceChildren(bar, q, controls, fb);
   if (input) setTimeout(() => input.focus(), 30);
 }
@@ -1262,8 +1284,9 @@ function finish(ok, info) {
     info.offBy ? { off: info.offBy } : {}, info.gaveUp ? { dk: 1 } : {}));
   let requeued = null;   // reassigned when you mark it mastered by hand
   if (!ok) { requeued = { id: s.id, retry: true }; Play.queue.push(requeued); }
-  const { q, sentence, controls, fb, en, word, pre, post, fillMeta } = Play.els;
+  const { q, sentence, controls, fb, en, word, pre, post, fillMeta, ruleEl } = Play.els;
   en.classList.remove("hidden");
+  if (ruleEl) ruleEl.textContent = ruleText(s, true);
   // Right with one of the other accepted answers: show that one in the sentence (in the sentence's capitalisation).
   const usedAlt = ok && info.matched && norm(info.matched) !== norm(s.cloze);
   const shown = usedAlt ? (/^\p{Lu}/u.test(word) ? info.matched[0].toUpperCase() + info.matched.slice(1) : info.matched) : word;
@@ -1521,7 +1544,7 @@ function route() {
 window.addEventListener("hashchange", route);
 
 /* ---------- boot ---------- */
-fetch("sentences.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((list) => {
+fetch("sentences.json", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((list) => {
   SENT = list; list.forEach((s, i) => { BYID[s.id] = s; ORDER[s.id] = i; }); route();
   if (OFFLINE_BUILD) setTimeout(() => syncNow("open"), 800);
 }).catch(() => { $("#view").replaceChildren(h("p", { class: "loading" }, "The sentences didn't load. Reload the page to try again.")); });
