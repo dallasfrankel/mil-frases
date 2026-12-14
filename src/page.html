@@ -338,6 +338,8 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .filled-line.ok { background: var(--good-soft); }
 .filled-line.no { background: var(--bad-soft); }
 .tr-ans { font-size: 22px; text-align: left; }
+.sentence.tr-part { font-size: 22px; text-align: left; line-height: 1.8; }
+.tr-part .ans-inp { font-size: 22px; }
 .tr-ans .focus { color: var(--accent); }
 .filled-line.no .tr-ans .focus { color: var(--bad); }
 .tr-yours { font-size: 16px; overflow-wrap: anywhere; }
@@ -1372,7 +1374,7 @@ function resumeRound(r) {
   if (r.shown) finish(r.shown.ok, r.shown.info, r.shown);
   else if (r.near) {
     oneMoreTry(r.near.lbl, r.near.msg, r.near.vals || []);
-    ["#answer", "#answer2"].forEach((sel, i) => { const inp = $(sel); if (inp && r.near.vals?.[i] != null) inp.value = r.near.vals[i]; });
+    (r.near.vals || []).forEach((v, i) => { const inp = $(i ? "#answer" + (i + 1) : "#answer"); if (inp && v != null) inp.value = v; });
   }
   window.scrollTo(0, 0);
 }
@@ -1475,15 +1477,28 @@ function renderQuestion() {
   // The task: one blank (the usual), a change to make (tf), two blanks (two) or a whole sentence to translate (tr).
   // Every kind is typed; "Pick from 4" only exists for one blank.
   const task = s.t || "", typing = task ? true : mode === "type";
-  let input = null, input2 = null, blankEl = null, sentence, en = null, above = null, trBox = null, parts3 = null;
+  let input = null, input2 = null, blankEl = null, sentence, en = null, above = null, trBox = null, parts3 = null, part = null, blanks = null;
   const slotEl = (inp, hint) => h("span", { class: "slot" }, inp, hint ? h("small", { class: "slot-hint" }, hint) : null);
   if (task === "tr") {
-    // The prompt is the English (or the Spanish), and the answer box is a full line under it.
-    above = h("div", { class: "task-ask" }, s.from === "es" ? "Say it in Portuguese (from Spanish)" : "Say it in Portuguese");
+    // The prompt is the English (or the Spanish), and the answer box is a full line under it. Its repeat at the end of the
+    // round after a miss (item.part): the right sentence with the words you got right filled in, and a box for each part
+    // you got wrong.
+    part = item.retry ? trLine(s, item.part) : null;
+    above = h("div", { class: "task-ask" }, (s.from === "es" ? "Say it in Portuguese (from Spanish)" : "Say it in Portuguese") + (part ? ": just the part you got wrong" : ""));
     sentence = h("div", { class: "sentence prompt", lang: s.from === "es" ? "es" : "en" }, s.from === "es" ? s.es : s.en);
     if (s.from === "es") en = enText(s.en);
-    input = h("textarea", Object.assign({}, inputAttrs, { class: "tr-inp", id: "answer", rows: 2, enterkeyhint: "done", "aria-label": "Your sentence in Portuguese", placeholder: "Type the whole sentence" }));
-    trBox = h("div", { class: "tr-box" }, input);
+    if (part) {
+      const n = part.blanks.length;
+      blanks = part.blanks.map((w, k) => h("input", Object.assign({}, inputAttrs, { class: "ans-inp", id: k ? "answer" + (k + 1) : "answer", enterkeyhint: k < n - 1 ? "next" : "done",
+        "aria-label": n > 1 ? `Missing part ${k + 1} of ${n}` : "Missing part", style: `width:${Math.max(4, w.length + 2)}ch` })));
+      input = blanks[0];
+      const kids = [];
+      part.segs.forEach((x, i) => { if (i) kids.push(" "); if (x.k == null) kids.push(x.text); else kids.push(x.lead, blanks[x.k], x.trail); });
+      trBox = h("div", { class: "tr-box" }, h("div", { class: "sentence tr-part", lang: "pt-BR" }, kids));
+    } else {
+      input = h("textarea", Object.assign({}, inputAttrs, { class: "tr-inp", id: "answer", rows: 2, enterkeyhint: "done", "aria-label": "Your sentence in Portuguese", placeholder: "Type the whole sentence" }));
+      trBox = h("div", { class: "tr-box" }, input);
+    }
   } else if (task === "two") {
     const [a1, w1, rest] = splitSentence(s.pt, s.cloze), [a2, w2, a3] = splitSentence(rest, s.cloze2);
     parts3 = [a1, w1, a2, w2, a3];
@@ -1512,14 +1527,27 @@ function renderQuestion() {
   const controls = h("div", { style: "display:grid;gap:10px" });
   if (typing) {
     Play.lastInput = input;
-    for (const inp of [input, input2]) if (inp) inp.addEventListener("focus", () => (Play.lastInput = inp));
+    for (const inp of blanks || [input, input2]) if (inp) inp.addEventListener("focus", () => (Play.lastInput = inp));
     const accents = h("div", { class: "accents", "aria-label": "Accented letters" }, ["á", "â", "ã", "à", "é", "ê", "í", "ó", "ô", "õ", "ú", "ç"].map((ch) => h("button", { type: "button", tabindex: -1, onpointerdown: (e) => { e.preventDefault(); insertAtCursor(Play.lastInput, ch); } , onclick: (e) => { if (e.detail === 0) insertAtCursor(Play.lastInput, ch); } }, ch)));
-    const answer = (gaveUp) => (task === "two" ? answerTwo(input.value, input2.value, gaveUp) : task === "tr" ? answerSentence(input.value, gaveUp) : answerTyped(input.value, gaveUp));
+    // Only the part you got wrong: every box filled in, then checked as the whole sentence.
+    const answerPart = (gaveUp) => {
+      const vals = blanks.map((b) => b.value), empty = blanks.find((b) => !norm(b.value));
+      if (!gaveUp && empty) { empty.focus(); return; }
+      answerSentence(part.compose(vals), gaveUp, vals);
+    };
+    const answer = (gaveUp) => (task === "two" ? answerTwo(input.value, input2.value, gaveUp) : task === "tr" ? (part ? answerPart(gaveUp) : answerSentence(input.value, gaveUp)) : answerTyped(input.value, gaveUp));
     const check = h("button", { class: "btn primary", type: "button", style: "flex:1" }, "Check");
     const dunno = h("button", { class: "btn", type: "button" }, "Don't know");
     check.addEventListener("click", () => answer(false));
     dunno.addEventListener("click", () => answer(true));
-    input.addEventListener("keydown", (e) => {
+    // Enter goes on to the next empty box (two blanks, or the parts of a sentence), then checks.
+    if (blanks) for (const b of blanks) b.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault(); e.stopPropagation();
+      const next = blanks.slice(blanks.indexOf(b) + 1).find((x) => !norm(x.value)) || blanks.find((x) => !norm(x.value));
+      if (next) next.focus(); else answer(false);
+    });
+    else input.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" || e.shiftKey) return;
       e.preventDefault(); e.stopPropagation();
       if (input2 && !norm(input2.value)) input2.focus(); else answer(false);       // two blanks: Enter goes on to the second
@@ -1987,18 +2015,20 @@ function answerTwo(v1, v2, gaveUp = false) {
 }
 /* A whole sentence: right when its words match one of the accepted sentences (see trMatch). A Spanish word (or the false
    friend the Spanish prompt sets up), or 2 letters off in all, gets one more try. */
-function answerSentence(value, gaveUp = false) {
+function answerSentence(value, gaveUp = false, vals = null) {   // vals: the boxes, when only part of it was asked
   if (Play.answered) return;
   const s = Play.cur, accepted = slotsOf(s)[0];
   if (!gaveUp && !norm(value)) { $("#answer")?.focus(); return; }
-  const matched = gaveUp ? null : accepted.find((a) => trMatch(value, a)) || null, ok = !!matched;
+  // Right: the right sentence in your own words when more than one fits (you typed está: the one with está, not tá).
+  const fits = gaveUp ? [] : accepted.filter((a) => trMatch(value, a));
+  const matched = fits.length > 1 ? fits[trBest({ pt: fits[0], alts: fits.slice(1) }, value).n] : fits[0] || null, ok = !!matched;
   const squash = (x) => trWords(x).join("");
   if (!ok && !gaveUp && Play.tries === 0) {
     const trap = trapWords(s, value), near = Math.min(...accepted.map((a) => lettersOff(squash(a), squash(value))));
     if (trap.length || near <= 2) {
       recordAnswer(Object.assign({ id: s.id, a: value.trim(), ok: 0, k: trap.length ? "spanish" : "near", m: "type" }, near <= 2 ? { off: near } : {}));
       oneMoreTry(trap.length ? "Careful: Spanish!" : `So close: ${near} letter${near > 1 ? "s" : ""} off`,
-        trap.length ? `<b>${esc(trap[0])}</b> is the Spanish trap here. What's the Portuguese? Try again.` : "Fix it and check again.", [value]);
+        trap.length ? `<b>${esc(trap[0])}</b> is the Spanish trap here. What's the Portuguese? Try again.` : "Fix it and check again.", vals || [value]);
       const inp = $("#answer"); if (inp) inp.focus();
       return;
     }
@@ -2012,9 +2042,59 @@ function trDiff(typed, answer) {
   const u = typed.split(/\s+/).filter(Boolean), a = answer.split(/\s+/).filter(Boolean), ku = u.map(key), ka = a.map(key);
   const L = Array.from({ length: ku.length + 1 }, () => new Array(ka.length + 1).fill(0));
   for (let i = ku.length - 1; i >= 0; i--) for (let j = ka.length - 1; j >= 0; j--) L[i][j] = ku[i] === ka[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
-  const keepU = new Set(), keepA = new Set(); let i = 0, j = 0;
-  while (i < ku.length && j < ka.length) { if (ku[i] === ka[j]) { keepU.add(i); keepA.add(j); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
-  return { same: L[0][0], u: u.map((w, k) => [w, keepU.has(k)]), a: a.map((w, k) => [w, keepA.has(k)]) };
+  const keepU = new Set(), keepA = new Set(), pairs = []; let i = 0, j = 0;
+  while (i < ku.length && j < ka.length) { if (ku[i] === ka[j]) { keepU.add(i); keepA.add(j); pairs.push([i, j]); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+  return { same: L[0][0], u: u.map((w, k) => [w, keepU.has(k)]), a: a.map((w, k) => [w, keepA.has(k)]), pairs };
+}
+/* The right sentence closest to what you typed: the most words in common, the main one on a tie (or right sentence n when
+   you typed nothing). */
+function trClosest(s, typed, n = 0) {
+  const all = [s.pt, ...(s.alts || [])];
+  return norm(typed) ? all[trBest(s, typed).n] : all[n] || s.pt;
+}
+/* Which right sentence is closest to what you typed: the most words in common; on a tie, the most in your exact words (you
+   typed está: the one with está, not tá), then the main one. */
+function trBest(s, typed) {
+  let best = null;
+  [s.pt, ...(s.alts || [])].forEach((a, n) => {
+    const d = trDiff(typed, a), score = d.same * 1000 + d.pairs.filter(([i, j]) => bare(d.u[i][0]) === bare(d.a[j][0])).length;
+    if (!best || score > best.score) best = { n, d, score };
+  });
+  return best;
+}
+/* A whole sentence you got partly wrong comes back at the end of the round with the words you got right filled in, and you
+   type only the rest: part = { n: which right sentence (0 = the main one, then its alts), keep: per word, shown or not }.
+   Where you added a word (vou a comer), the word after it is left to type, so you see where it went wrong. A leading eu
+   you just left out is shown (it may be left out). null (the whole sentence again) when you got no word right. */
+function trPart(s, typed) {
+  if (!norm(typed)) return null;
+  const best = trBest(s, typed), { u, a, pairs } = best.d, keep = a.map(([w, k]) => k || !bare(w));
+  let prev = [-1, -1];
+  for (const next of [...pairs, [u.length, a.length]]) {
+    const added = u.slice(prev[0] + 1, next[0]).filter(([w], k) => !(prev[0] < 0 && k === 0 && bare(w) === "eu"));
+    if (added.length && next[1] === prev[1] + 1) { const j = next[1] < a.length ? next[1] : prev[1]; if (j >= 0) keep[j] = false; }
+    prev = next;
+  }
+  if (!keep[0] && bare(a[0][0]) === "eu" && pairs.length && pairs[0][0] === 0 && pairs[0][1] === 1) keep[0] = true;
+  if (!keep.some(Boolean) || keep.every(Boolean)) return null;
+  return { n: best.n, keep };
+}
+/* The repeat's line: segs in order, shown words ({ text }) or a box ({ k, lead, trail }: punctuation around it stays
+   outside the box); blanks = what each box wants; compose(values) = the sentence as you typed it. null if the sentence
+   changed since (a new version of the app). */
+function trLine(s, part) {
+  const words = part ? String([s.pt, ...(s.alts || [])][part.n] || "").split(/\s+/).filter(Boolean) : [];
+  if (!words.length || !Array.isArray(part.keep) || part.keep.length !== words.length) return null;
+  const segs = [], blanks = [];
+  for (let j = 0; j < words.length; ) {
+    let e = j; while (e < words.length && !!part.keep[e] === !!part.keep[j]) e++;
+    const text = words.slice(j, e).join(" ");
+    if (part.keep[j]) segs.push({ text });
+    else { const m = text.match(/^([^\p{L}\p{N}]*)([\s\S]*?)([^\p{L}\p{N}]*)$/u); segs.push({ k: blanks.length, lead: m[1], trail: m[3] }); blanks.push(m[2]); }
+    j = e;
+  }
+  if (!blanks.length || blanks.some((b) => !b)) return null;
+  return { segs, blanks, compose: (vals) => segs.map((x) => (x.k == null ? x.text : x.lead + String(vals[x.k] || "").trim() + x.trail)).join(" ") };
 }
 function answerChoice(o, grid) {
   if (Play.answered) return;
@@ -2043,7 +2123,12 @@ function finish(ok, info, again) {
     Play.outcomes[Play.idx] = ok;
     rec = recordAnswer(Object.assign({ id: s.id, a: info.picked !== undefined ? info.picked : info.typed || "", ok: ok ? 1 : 0, k: !firstAttempt ? "retry" : item.again ? "again" : "first", m: info.picked !== undefined ? "choice" : "type" },
       info.offBy ? { off: info.offBy } : {}, info.gaveUp ? { dk: 1 } : {}, firstAttempt && !item.again ? { fs: fresh ? 1 : 0 } : {}));
-    if (!ok) { requeued = { id: s.id, retry: true }; Play.queue.push(requeued); }
+    // Wrong: once more at the end of the round. A translation then asks only for the part you got wrong (the same part
+    // again if you didn't know it).
+    if (!ok) {
+      const part = s.t === "tr" ? (info.gaveUp ? item.part : trPart(s, info.typed)) : null;
+      requeued = Object.assign({ id: s.id, retry: true }, part ? { part } : {}); Play.queue.push(requeued);
+    }
   }
   Play.shown = again || { ok, info, before, res, rec: [rec.t, rec.k] };     // kept with the round, to show again after a refresh
   saveRound();
@@ -2053,6 +2138,8 @@ function finish(ok, info, again) {
   // Right with one of the other accepted answers: show that one in the sentence (in the sentence's capitalisation).
   const caseLike = (model, x) => (/^\p{Lu}/u.test(model) ? x[0].toUpperCase() + x.slice(1) : x);
   const usedAlt = ok && !s.t?.match(/^(two|tr)$/) && info.matched && norm(info.matched) !== norm(s.cloze);
+  // A translation: the right sentence you used, or the one closest to what you typed (its other right versions are listed).
+  const trTarget = s.t === "tr" ? (ok && info.matched ? info.matched : trClosest(s, info.typed, item.part?.n || 0)) : null;
   const shown = usedAlt ? caseLike(word, info.matched) : word;
   if (s.t === "two") {
     // Each blank green or red on its own; a right one shows the answer you used.
@@ -2063,10 +2150,10 @@ function finish(ok, info, again) {
   } else if (s.t === "tr") {
     // Under the prompt: the right sentence (yours if it was another right one), the point of it in bold, and what you typed
     // with the words that differ marked.
-    const answer = ok && info.matched ? info.matched : s.pt;
+    const answer = trTarget;
     const focus = new Set((s.focus || []).map(bare));
     const ansEl = h("div", { class: "sentence tr-ans", lang: "pt-BR" }, ...answer.split(/(\s+)/).map((w) => (focus.has(bare(w)) ? h("b", { class: "focus" }, w) : w)));
-    const mine = !ok && info.typed ? trDiff(info.typed, s.pt) : null;
+    const mine = !ok && info.typed ? trDiff(info.typed, answer) : null;
     trBox.replaceChildren(h("div", { class: "filled-line " + (ok ? "ok" : "no") }, ansEl),
       mine ? h("div", { class: "tr-yours" }, h("span", { class: "note" }, "Yours: "), ...mine.u.flatMap(([w, same]) => [same ? w : h("span", { class: "x" }, w), " "])) : null);
   } else {
@@ -2143,7 +2230,7 @@ function finish(ok, info, again) {
   const multi = s.t === "two" || s.t === "tr";
   const answerLine = !ok ? (s.t === "two" ? h("div", {}, "The answers: ", h("b", { class: "pt" }, s.cloze), " · ", h("b", { class: "pt" }, s.cloze2),
       (s.alts || []).length || (s.alts2 || []).length ? h("span", { class: "note" }, ` (also: ${[...(s.alts || []), ...(s.alts2 || [])].join(", ")})`) : null)
-    : s.t === "tr" ? (s.alts?.length ? h("div", { class: "note" }, "Also right: " + s.alts.slice(0, 2).join(" · ")) : null)
+    : s.t === "tr" ? ((s.alts || []).length ? h("div", { class: "note" }, "Also right: " + [s.pt, ...s.alts].filter((x) => x !== trTarget).slice(0, 2).join(" · ")) : null)
     : h("div", {}, "The answer: ", h("b", { class: "pt" }, s.cloze), s.alts?.length ? h("span", { class: "note" }, " (also: " + s.alts.join(", ") + ")") : null)) : null;
   // Wrong: what kind of mistake it was (the same kinds your stats count).
   const kind = !ok && !info.gaveUp ? mistakeKind(s, { a: info.typed, dk: info.gaveUp }) : null;
