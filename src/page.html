@@ -441,7 +441,21 @@ function setByHand(id, m, days) {
    touches the schedule; the newest change wins when two copies merge. */
 const isStarred = (id) => !!(S.star && S.star[id] && S.star[id][0]);
 const starredIds = () => Object.keys(S.star || {}).filter((id) => BYID[id] && S.star[id][0]);
-function setStar(id, on) { if (!S.star) S.star = {}; S.star[id] = [on ? 1 : 0, Date.now()]; save(); syncSoon(); }
+/* Days until a sentence comes back after a situation. Important ones wait half as long: at least a day (unless it was
+   "later today") and never more than a month. */
+const STAR_MAX_DAYS = 30;
+function gapFor(id, sit, tm = T()) {
+  const base = tm[sit];
+  return isStarred(id) && base >= 1 ? Math.min(STAR_MAX_DAYS, Math.max(1, Math.round(base / 2))) : base;
+}
+/* When the star changes, its next review follows the new wait, counted from its last review (hand-set ones stay put). */
+function redateOne(id) {
+  const c = S.c[id], tm = T();
+  if (!c || c[7] === "manual" || tm[c[7]] === undefined) return;
+  const last = Number.isFinite(c[6]) ? c[6] : dayNum(c[5] || Date.now()), due = last + gapFor(id, c[7], tm);
+  if (due !== c[1]) S.c[id] = [c[0], due, c[2], c[3], c[4], Date.now(), last, c[7]];
+}
+function setStar(id, on) { if (!S.star) S.star = {}; S.star[id] = [on ? 1 : 0, Date.now()]; redateOne(id); save(); renderPill(); syncSoon(); }
 /* A star toggle; keeps the keyboard up when tapped during a question (no focus change). */
 function starButton(id, cls, after) {
   const b = h("button", { class: cls, type: "button", html: ICON.star });
@@ -496,7 +510,7 @@ function grade(id, ok, firstSight = false) {
   const sit = isNew ? (ok ? (firstSight ? "newRight" : "right1") : "newWrong")
     : ok ? (wasMastered ? "checkup" : "right" + Math.min(4, m + 1)) : (wasMastered ? "wrongMastered" : "wrong");
   m = !ok ? 0 : isNew ? (firstSight ? 4 : 1) : Math.min(4, m + 1);
-  const due = t + tm[sit];
+  const due = t + gapFor(id, sit, tm);
   if (ok) right++; else wrong++;
   S.c[id] = [m, due, seen + 1, right, wrong, Date.now(), t, sit];
   const k = dayKey(t), l = S.log[k] || [0, 0, 0];
@@ -757,7 +771,7 @@ function renderHome() {
       h("div", {}, h("b", {}, tl[0]), h("span", {}, "done today"))),
     due + nl ? h("a", { class: "btn primary big", href: "#play" }, tl[0] ? "Keep going" : "Start a round of 10")
       : h("div", { class: "row" }, h("button", { class: "btn primary big", type: "button", onclick: () => { Play.extraNew = 10; location.hash = "#play"; } }, "Learn 10 more new sentences")),
-    h("p", { class: "note", style: "margin:0" }, `Get a sentence right 4 times in a row and it's mastered (a new one you get right the very first time is mastered at once). Reviews come back after ${daysText()}. Misses repeat at the end of the round until you get them, then come back ${whenText(T().wrong)}. Change the timing in Settings.`));
+    h("p", { class: "note", style: "margin:0" }, `Get a sentence right 4 times in a row and it's mastered (a new one you get right the very first time is mastered at once). Reviews come back after ${daysText()} (half that for ★ important ones, a month at most). Misses repeat at the end of the round until you get them, then come back ${whenText(T().wrong)}. Change the timing in Settings.`));
   const installCard = OFFLINE_BUILD && installPrompt ? h("section", { class: "card" },
     h("div", { class: "row", style: "justify-content:space-between" }, h("b", {}, "Install Mil Frases"),
       h("button", { class: "btn primary small", type: "button", onclick: async () => { const p = installPrompt; installPrompt = null; try { await p.prompt(); } catch (e) {} renderHome(); } }, "Install")),
@@ -770,7 +784,7 @@ function renderHome() {
       h("a", { class: "btn small", href: "#sentences" }, "Open")),
     h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:12px" },
       h("div", {}, h("b", { class: "row", style: "gap:6px;flex-wrap:nowrap" }, h("span", { class: "srow-star", html: ICON.star }), starN ? `${starN} marked important` : "Important sentences"),
-        h("div", { class: "note" }, starN ? "Practice them any time, due or not." : "Tap the star at the top while you play to mark a sentence important.")),
+        h("div", { class: "note" }, starN ? "They come back twice as often. Practice them any time, due or not." : "Tap the star at the top while you play to mark a sentence important. Important ones come back twice as often.")),
       starN ? h("button", { class: "btn small primary", type: "button", onclick: () => { Play.only = "star"; location.hash = "#play"; } }, "Practice") : null));
   $("#view").replaceChildren(...[todayCard, installCard, OFFLINE_BUILD ? renderPendingCard() : null, browseCard, ...renderStats(), renderMixups(), renderSettings()].filter(Boolean));
 }
@@ -963,7 +977,7 @@ function renderTiming() {
   sync();
   return h("div", { style: "display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px" },
     h("b", {}, "Review timing"),
-    h("p", { class: "note", style: "margin:0" }, "How many days until a sentence comes back, for each situation. 0 = later today."),
+    h("p", { class: "note", style: "margin:0" }, "How many days until a sentence comes back, for each situation. 0 = later today. Sentences marked ★ important wait half as long (at least a day, a month at most)."),
     h("label", { for: "set-preset" }, "Preset", preset), ...rows,
     h("p", { class: "note", style: "margin:0" }, "Changes apply the next time you answer each sentence. To move reviews that are already scheduled:"),
     h("div", { class: "row" }, apply, applyNote));
@@ -976,7 +990,7 @@ function reschedule() {
     const last = Number.isFinite(c[6]) ? c[6] : dayNum(c[5] || Date.now());
     const m = c[0];
     const sit = t[c[7]] !== undefined ? c[7] : m === 0 ? "wrong" : m < 4 ? "right" + m : (c[1] - last > t.right4 ? "checkup" : "right4");
-    const due = last + t[sit];
+    const due = last + gapFor(id, sit, t);
     if (due !== c[1]) { S.c[id] = [c[0], due, c[2], c[3], c[4], Date.now(), last, sit]; n++; }
   }
   if (n) save();
@@ -995,7 +1009,7 @@ function exportJSON() {
   return JSON.stringify({
     format: "mil-frases", version: 1, exported: new Date().toISOString(),
     about: "Brazilian Portuguese cloze sentences with spaced-repetition progress. Each sentence: pt (Portuguese), en (English), cloze (the missing word), alts (other accepted answers), opts (3 wrong choices), level (A1/A2/B1), why (explanation of the missing word), w (word card: root, meaning, pos, form; for verbs tense and forms for eu / você-ele / nós / vocês-eles), tip. progress[id]: mastery 0–100 in steps of 25, due = next review date, seen/right/wrong counts, important = marked important by the learner. daily[date]: sentences done, right, new.",
-    schedule: { rules: "Each right answer in a row adds 25% mastery (4 in a row = 100%); a new sentence right on first sight is 100% at once; any miss resets to 0% and is repeated at the end of the round until right once.", daysUntilShownAgain: Object.fromEntries(TIMING_ROWS.filter((r) => r[1]).map(([k, label]) => [label, T()[k]])) },
+    schedule: { rules: "Each right answer in a row adds 25% mastery (4 in a row = 100%); a new sentence right on first sight is 100% at once; any miss resets to 0% and is repeated at the end of the round until right once. Sentences marked important wait half as long (at least 1 day unless 0, at most 30 days).", daysUntilShownAgain: Object.fromEntries(TIMING_ROWS.filter((r) => r[1]).map(([k, label]) => [label, T()[k]])) },
     settings: S.set, sentences: SENT, progress, daily,
     answers: allAnswers().map((e) => ({ time: new Date(e.t).toISOString(), id: e.id, answer: e.a, right: !!e.ok, attempt: e.k, mode: e.m, lettersOff: e.off || 0, dontKnow: !!e.dk, countedByYou: !!e.ov })),
   }, null, 1);
@@ -1098,7 +1112,7 @@ function splitSentence(pt, cloze) {
 }
 function renderQuestion() {
   const item = Play.queue[Play.idx], id = item.id, s = BYID[id], card = S.c[id];
-  Play.answered = false; Play.cur = s; Play.tries = 0; Play.ro?.disconnect();
+  Play.answered = false; Play.cur = s; Play.tries = 0; Play.ro?.disconnect(); Play.onStar = null;
   const [pre, word, post] = splitSentence(s.pt, s.cloze);
   const mode = answerMode();
   const dots = h("div", { class: "dots", "aria-label": `Sentence ${Play.idx + 1} of ${Play.queue.length}` }, Play.queue.map((q, i) => h("i", { class: i < Play.idx ? (Play.outcomes[i] ? "ok" : "no") : i === Play.idx ? "cur" : q.retry ? "retry" : "" })));
@@ -1106,7 +1120,10 @@ function renderQuestion() {
   const bar = h("div", { class: "playbar" },
     h("a", { class: "icon-btn", href: "#home", title: "Stop and see stats", "aria-label": "Stop", html: ICON.close }),
     dots, ALLOW_PICK ? h("div", { class: "seg", role: "group", "aria-label": "Answer mode" }, segBtn("type", "Type"), segBtn("choice", "Pick")) : null,
-    starButton(id, "icon-btn star-btn", (on) => { if (on && !lsGet("mil-star-hint")) { lsSet("mil-star-hint", "1"); toast("Marked important. Practice them from the home screen."); } }));
+    starButton(id, "icon-btn star-btn", (on) => {
+      if (Play.answered && Play.onStar) Play.onStar(on);
+      if (on && !lsGet("mil-star-hint")) { lsSet("mil-star-hint", "1"); toast("Marked important: it comes back twice as often. Practice them any time from the home screen."); }
+    }));
   // Mastery as four circles (filled = right in a row); "New" or "Try again" before answering. Refreshed after the answer.
   const metaSlot = h("span", { class: "meta-slot" });
   const fillMeta = () => { const c = S.c[id]; metaSlot.replaceChildren(!Play.answered && item.retry ? h("span", { class: "chip again" }, "Try again") : c ? h("span", { class: "pips", title: `${c[0] * 25}% mastered`, "aria-label": `${c[0] * 25}% mastered` }, [1, 2, 3, 4].map((n) => h("i", { class: c[0] >= n ? "f" : "", html: ICON.check }))) : h("span", { class: "chip new" }, "New")); };
@@ -1252,6 +1269,13 @@ function finish(ok, info) {
     return `${r.m * 25}% mastered · ${4 - r.m} more in a row to master it · back ${back(r.due)}`;
   };
   const infoEl = h("div", { class: "next-info" }, nextInfo(res, ok));
+  Play.onStar = (on) => {
+    const c = S.c[s.id];
+    if (!c) { infoEl.textContent = on ? "Marked important." : "No longer marked important."; return; }
+    const when = c[1] >= NEVER_DAY ? "it won't come back (you set that by hand)." : c[7] === "manual" ? `back ${whenText(c[1] - today())}, as you set it by hand.` : null;
+    infoEl.textContent = on ? (when ? "Marked important. " + when[0].toUpperCase() + when.slice(1) : `Marked important, so it comes back sooner: ${whenText(c[1] - today())}.`)
+      : `No longer marked important. ${when ? when[0].toUpperCase() + when.slice(1) : `Back ${whenText(c[1] - today())}.`}`;
+  };
   // Your own call on this sentence, like Clozemaster: not mastered, mastered, or when it comes back.
   const chipNot = h("button", { class: "chip-btn", type: "button" }, "↺ Not mastered");
   const chipYes = h("button", { class: "chip-btn", type: "button" }, "✓ Mastered");
@@ -1265,8 +1289,8 @@ function finish(ok, info) {
     }
     fillMeta(); paintSched(); infoEl.textContent = msg;
   };
-  chipNot.addEventListener("click", () => { whenSel.value = ""; setMine(0, T().wrong, `Set to not mastered (0%). Back ${whenText(T().wrong)}.`); });
-  chipYes.addEventListener("click", () => { whenSel.value = ""; setMine(4, T().checkup, `Set to mastered. Back ${whenText(T().checkup)} for a check-up.`); });
+  chipNot.addEventListener("click", () => { whenSel.value = ""; const d = gapFor(s.id, "wrong"); setMine(0, d, `Set to not mastered (0%). Back ${whenText(d)}.`); });
+  chipYes.addEventListener("click", () => { whenSel.value = ""; const d = gapFor(s.id, "checkup"); setMine(4, d, `Set to mastered. Back ${whenText(d)} for a check-up.`); });
   whenSel.addEventListener("change", () => {
     if (whenSel.value === "") return;
     const d = whenSel.value === "never" ? "never" : +whenSel.value, c = S.c[s.id];
@@ -1433,8 +1457,8 @@ function sentenceRow(s) {
     const not = h("button", { class: "chip-btn" + (c && c[0] === 0 ? " on" : ""), type: "button" }, "↺ Not mastered");
     const yes = h("button", { class: "chip-btn" + (c && c[0] === 4 ? " on" : ""), type: "button" }, "✓ Mastered");
     const when = h("select", { class: "chip-sel", "aria-label": "When it comes back" }, SCHED_CHOICES.map(([label, d]) => h("option", { value: String(d) }, label)));
-    not.addEventListener("click", () => { setByHand(s.id, 0, T().wrong); after(`Set to not mastered (0%). Back ${whenText(T().wrong)}.`); });
-    yes.addEventListener("click", () => { setByHand(s.id, 4, T().checkup); after(`Set to mastered. Back ${whenText(T().checkup)} for a check-up.`); });
+    not.addEventListener("click", () => { const d = gapFor(s.id, "wrong"); setByHand(s.id, 0, d); after(`Set to not mastered (0%). Back ${whenText(d)}.`); });
+    yes.addEventListener("click", () => { const d = gapFor(s.id, "checkup"); setByHand(s.id, 4, d); after(`Set to mastered. Back ${whenText(d)} for a check-up.`); });
     when.addEventListener("change", () => {
       if (when.value === "") return;
       const d = when.value === "never" ? "never" : +when.value, cur = S.c[s.id];
@@ -1443,7 +1467,7 @@ function sentenceRow(s) {
     });
     const listen = h("button", { class: "chip-btn play-only", type: "button", "aria-label": "Listen", html: ICON.speaker + " Listen", onclick: () => say(s.pt) });
     const star = h("button", { class: "chip-btn star" + (isStarred(s.id) ? " on" : ""), type: "button", "aria-pressed": String(isStarred(s.id)), html: ICON.star + (isStarred(s.id) ? "Important" : "Mark important") });
-    star.addEventListener("click", () => { const on = !isStarred(s.id); setStar(s.id, on); after(on ? "Marked important." : "No longer marked important."); });
+    star.addEventListener("click", () => { const on = !isStarred(s.id); setStar(s.id, on); const c2 = S.c[s.id]; after((on ? "Marked important, so it comes back twice as often." : "No longer marked important.") + (c2 ? ` ${statusText(c2)}.` : "")); });
     li.append(h("div", { class: "srow-ctl" }, h("div", { class: "sched" }, star, not, yes, when, listen), msg));
   }
   return li;
