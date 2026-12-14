@@ -489,24 +489,46 @@ function persistHist(k) {
 }
 const allAnswers = () => Object.keys(Hist.days).sort().flatMap((d) => Hist.days[d]);
 
-/* ---------- offline app: send progress and every answer to the home computer (the Mil Frases server, server/server.mjs) ---------- */
-/* On the home Wi-Fi the app posts to the computer by itself: when it opens, comes back to the front, gets back online, and after each round.
-   Chrome asks once to allow access to devices on the local network. Away from home the answers wait on the phone and go next time.
-   The computer answers with its merged progress, so a phone that lost its data gets it back. */
-const HOME_SERVER = "http://192.168.30.152:8790";
-const SYNC_KEY = "mil-home-sync-v1";
+/* ---------- offline app: send progress and every answer to Claude's computer (server/server.mjs, through a Cloudflare tunnel) ---------- */
+/* Whenever there's internet the app posts to the computer by itself: when it opens, comes back to the front, gets back online,
+   and after each round. Offline, the answers wait on the phone and go next time. The tunnel's address changes when it restarts,
+   so the computer publishes the current one on the app repo's `tunnel` branch and the app looks it up there when the old one fails.
+   The phone sends its own random key; the computer only accepts the first phone it saw. It answers with its merged progress,
+   so a phone that lost its data gets it back. */
+const ENDPOINT_SOURCES = [
+  ["https://api.github.com/repos/dallasfrankel/mil-frases/contents/endpoint.json?ref=tunnel", { Accept: "application/vnd.github.raw+json" }],
+  ["https://raw.githubusercontent.com/dallasfrankel/mil-frases/tunnel/endpoint.json", {}],
+];
+const SYNC_KEY = "mil-sync-v3";
 const Sync = { cfg: null, busy: false, lastTry: 0 };
 try { Sync.cfg = JSON.parse(lsGet(SYNC_KEY) || "null"); } catch (e) { Sync.cfg = null; }
-Sync.cfg = Object.assign({ url: HOME_SERVER, on: true, sent: {}, upTo: 0 }, Sync.cfg || {});
+Sync.cfg = Object.assign({ url: "", on: true, sent: {}, upTo: 0 }, Sync.cfg || {});
+function deviceKey() {
+  let k = lsGet("mil-device-key");
+  if (!k) { const b = crypto.getRandomValues(new Uint8Array(24)); k = btoa(String.fromCharCode(...b)).replace(/[+/=]/g, (c) => ({ "+": "-", "/": "_", "=": "" }[c])); lsSet("mil-device-key", k); }
+  return k;
+}
+async function findServer() {
+  for (const [src, headers] of ENDPOINT_SOURCES) {
+    try {
+      const r = await fetch(src, { cache: "no-store", headers, signal: AbortSignal.timeout(6000) });
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (j && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(j.url)) return j.url;     // only ever a Cloudflare tunnel address
+    } catch (e) {}
+  }
+  return "";
+}
+async function postSync(url, body) {
+  try { return await fetch(url + "/mil-frases/sync", { method: "POST", headers: { "Content-Type": "text/plain" }, body, cache: "no-store", signal: AbortSignal.timeout(10000) }); }
+  catch (e) { return null; }
+}
 const syncSave = () => lsSet(SYNC_KEY, JSON.stringify(Sync.cfg));
 const strHash = (str) => { let x = 5381; for (let i = 0; i < str.length; i++) x = (x * 33 + str.charCodeAt(i)) | 0; return (x >>> 0).toString(36) + "." + str.length; };
 const pendingAnswers = () => allAnswers().filter((x) => x.t > (Sync.cfg.upTo || 0));
 const APP_VERSION = (document.querySelector('meta[name="mil-version"]') || {}).content || "";
-/* Chrome asks before a page may reach devices on the local network; "denied" means it was blocked once and won't ask again. */
-async function localNetState() { try { return (await navigator.permissions.query({ name: "local-network" })).state; } catch (e) { return "unknown"; } }
-const BLOCKED_MSG = "Chrome is blocking access to the local network, so the app can't reach the computer. Open dallasfrankel.github.io/mil-frases in Chrome, tap the icon left of the address, then Permissions, and allow Local network.";
 async function syncNow(why) {
-  if (!OFFLINE_BUILD || Sync.busy || !Sync.cfg.on || !Sync.cfg.url) return 0;
+  if (!OFFLINE_BUILD || Sync.busy || !Sync.cfg.on) return 0;
   if (why !== "manual" && (!navigator.onLine || Date.now() - Sync.lastTry < 30000)) return 0;
   Sync.busy = true; Sync.lastTry = Date.now(); fillSyncBox(); fillPending();
   let restored = false, added = 0;
@@ -515,13 +537,14 @@ async function syncNow(why) {
     const answers = {}, hashes = {};
     for (const d of Object.keys(Hist.days)) { const hsh = strHash(JSON.stringify(Hist.days[d])); if (Sync.cfg.sent[d] !== hsh) { answers[d] = Hist.days[d].slice(); hashes[d] = hsh; } }
     const upTo = Math.max(0, ...allAnswers().map((x) => x.t));
-    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 8000);
-    let r;
-    try {
-      r = await fetch(Sync.cfg.url.replace(/\/+$/, "") + "/mil-frases/sync", {
-        method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ v: 1, progress: S, answers }),
-        cache: "no-store", signal: ctrl.signal, targetAddressSpace: "local" });
-    } finally { clearTimeout(timer); }
+    const body = JSON.stringify({ v: 1, key: deviceKey(), progress: S, answers });
+    // The last address first; if it's gone (the tunnel restarted), look up the current one and try that.
+    let r = Sync.cfg.url ? await postSync(Sync.cfg.url, body) : null;
+    if (!r || r.status === 404 || r.status >= 500) {
+      const fresh = await findServer();
+      if (fresh && fresh !== Sync.cfg.url) { Sync.cfg.url = fresh; r = await postSync(fresh, body); }
+    }
+    if (!r) throw new Error("unreachable");
     if (!r.ok) throw Object.assign(new Error("server " + r.status), { status: r.status });
     const res = await r.json();
     if (res.progress && res.progress.c) {
@@ -534,9 +557,9 @@ async function syncNow(why) {
     added = res.added || 0;
     Sync.cfg.at = Date.now(); Sync.cfg.error = null;
   } catch (e) {
-    Sync.cfg.error = e && e.status ? "The computer answered with an error. It will try again next time."
-      : (await localNetState()) === "denied" ? BLOCKED_MSG
-      : "Couldn't reach the computer. It sends by itself when you're on the home Wi-Fi and the computer is on.";
+    Sync.cfg.error = e && e.status === 403 ? "The computer doesn't know this phone, so it refused the answers. Tell Claude."
+      : e && e.status ? "The computer answered with an error. It will try again next time."
+      : "Couldn't reach Claude's computer (no internet, or the computer is off). The answers wait here and go next time.";
     Sync.cfg.errorAt = Date.now();
   } finally {
     Sync.busy = false; syncSave(); fillSyncBox(); fillPending();
@@ -558,15 +581,12 @@ function fillSyncBox() {
   const c = Sync.cfg, st = syncStatusText(), bad = c.error && st === c.error;
   const on = h("input", { type: "checkbox", id: "sync-on" }); on.checked = c.on !== false;
   on.addEventListener("change", () => { c.on = on.checked; syncSave(); if (on.checked) syncNow("manual"); });
-  const url = h("input", { class: "txt-in", type: "url", id: "sync-url", autocomplete: "off", autocapitalize: "off", spellcheck: "false" }); url.value = c.url;
-  const saveUrl = h("button", { class: "btn small", type: "button", onclick: () => { const v = url.value.trim() || HOME_SERVER; if (!/^https?:\/\/[^/\s]+/.test(v)) { toast("That doesn't look like an address."); return; } c.url = v; syncSave(); syncNow("manual"); } }, "Save");
   box.replaceChildren(h("b", {}, "Send to Claude's computer"),
-    h("p", { class: "note", style: "margin:0" }, "Your progress and every answer go to the home computer by themselves whenever you're on the home Wi-Fi: when you open the app, and after each round. The first time, Chrome asks to allow access to devices on your local network: tap Allow."),
+    h("p", { class: "note", style: "margin:0" }, "Your progress and every answer go to Claude's computer by themselves whenever you have internet: when you open the app, and after each round. Offline, they wait here and go next time."),
     h("p", { class: "note" + (bad ? " err" : ""), style: "margin:0", "aria-live": "polite" }, st),
     h("label", { for: "sync-on" }, "Send by itself", on),
     h("div", { class: "row" },
       h("button", { class: "btn small", type: "button", disabled: Sync.busy, onclick: async () => { const n = await syncNow("manual"); if (!Sync.cfg.error) toast(n ? `Sent ${n} new answer${n === 1 ? "" : "s"}.` : "Sent. The computer already had everything."); } }, "Send now")),
-    h("label", { for: "sync-url", class: "note" }, "Computer's address"), h("div", { class: "row", style: "flex-wrap:nowrap" }, url, saveUrl),
     APP_VERSION ? h("p", { class: "note", style: "margin:0" }, "App version " + APP_VERSION) : null);
 }
 
@@ -596,14 +616,14 @@ function fillPending() {
   if (!list.length || Sync.busy || !Sync.cfg.error) {
     const c = Sync.cfg, line = Sync.busy ? "Sending to Claude's computer…"
       : c.at && !(c.error && (c.errorAt || 0) > c.at) ? `Sent to Claude's computer ${dayNum(c.at) === today() ? "today" : new Date(c.at).toLocaleDateString()} at ${new Date(c.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`
-      : c.error ? c.error : "Sends to Claude's computer by itself when you're on the home Wi-Fi.";
+      : c.error ? c.error : "Sends to Claude's computer by itself whenever you have internet.";
     el.replaceChildren(h("p", { class: "note", style: "margin:0;text-align:center" }, line));
     return;
   }
   const n = list.length;
   el.replaceChildren(h("section", { class: "card" },
     h("div", {}, h("b", {}, `${n} answer${n === 1 ? "" : "s"} waiting for the computer`),
-      h("div", { class: "note" }, Sync.cfg.error === BLOCKED_MSG ? BLOCKED_MSG : "They go by themselves next time you're on the home Wi-Fi. Or copy them and paste them into your chat with Claude.")),
+      h("div", { class: "note" }, `${Sync.cfg.error} Or copy them and paste them into your chat with Claude.`)),
     h("div", { class: "row" },
       h("button", { class: "btn small primary", type: "button", onclick: () => syncNow("manual") }, "Try again"),
       h("button", { class: "btn small", type: "button", onclick: async () => { if (await copyText(claudeBundle(list))) toast(`Copied ${n} answer${n === 1 ? "" : "s"}. Paste them into your chat with Claude.`); else toast("Couldn't copy. Try again."); } }, "Copy for Claude"))));
