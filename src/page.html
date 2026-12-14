@@ -681,9 +681,10 @@ function setBack(id, on) { if (!S.back) S.back = {}; S.back[id] = [on ? 1 : 0, D
 /* What new sentences come from: those pinned by the lessons you finished (latest first), the others you haven't seen, in
    order, then the ones sent to the back. */
 const newPool = () => {
-  const pinned = pinnedNew(), have = new Set(pinned.map((s) => s.id));
+  const U = unlockedWords(), open = (s) => wordsOpen(s, U);
+  const pinned = pinnedNew().filter(open), have = new Set(pinned.map((s) => s.id));
   // The rest in order, with your focus topics (the plan's, and any you're struggling with) mixed in: see mixFocus.
-  return [...pinned, ...mixFocus(unseen().filter((s) => !have.has(s.id)), focusTopics()), ...backQueue().map((id) => BYID[id])];
+  return [...pinned, ...mixFocus(unseen().filter((s) => !have.has(s.id) && open(s)), focusTopics()), ...backQueue().map((id) => BYID[id]).filter(open)];
 };
 /* A star toggle; keeps the keyboard up when tapped during a question (no focus change). */
 function starButton(id, cls, after) {
@@ -731,7 +732,20 @@ function save() {
 }
 
 /* ---------- scheduling ---------- */
-const dueIds = () => { const t = today(); return Object.keys(S.c).filter((id) => BYID[id] && S.c[id][1] <= t && !isBack(id)).sort((x, y) => S.c[x][1] - S.c[y][1] || ORDER[x] - ORDER[y]); };
+/* Unlocked words. A whole sentence to translate only comes up (new, due, or missed earlier today) once you've unlocked
+   every word in it: a word is unlocked by a question that asked you for it, in any form (comi unlocks comer), or by the
+   word list of a lesson you've finished. The little grammar words (articles, prepositions, pronouns, que, não…) don't
+   count: putting those together is what a translation practises. src/add-words.mjs works out the words: lm on a question
+   (what it teaches), vw on a translation (the words of each accepted way of saying it: knowing one way's words is enough;
+   "ir|ser" = either), vk on a lesson day (its word list). Until the course has loaded, lesson words don't count yet. */
+function unlockedWords() {
+  const U = new Set();
+  for (const id in S.c) for (const k of itemTeaches(BYID[id])) U.add(k);
+  for (const n in S.ld || {}) if (S.ld[n][0] && DAYS[n - 1] && DAYS[n - 1].vk) for (const k of DAYS[n - 1].vk.split(" ")) if (k) U.add(k);
+  return U;
+}
+const wordsOpen = (s, U = unlockedWords()) => !s || s.t !== "tr" || (Array.isArray(s.vw) && s.vw.some((v) => v.split(" ").every((k) => !k || k.split("|").some((x) => U.has(x)))));
+const dueIds = () => { const t = today(), U = unlockedWords(); return Object.keys(S.c).filter((id) => BYID[id] && S.c[id][1] <= t && !isBack(id) && wordsOpen(BYID[id], U)).sort((x, y) => S.c[x][1] - S.c[y][1] || ORDER[x] - ORDER[y]); };
 const todayLog = () => S.log[dayKey(today())] || [0, 0, 0];
 const newLeftToday = () => Math.max(0, S.set.perDay - todayLog()[2]);
 const unseen = () => SENT.filter((s) => !S.c[s.id] && !isBack(s.id));
@@ -743,8 +757,8 @@ const AGAIN_GAP = 10 * 60 * 1000;
 function againIds() {
   const list = Hist.days[dayKey(today())] || [], last = {};
   for (const x of list) if (x.k === "first" || x.k === "again") last[x.id] = x;
-  const now = Date.now(), t = today();
-  return Object.keys(last).filter((id) => BYID[id] && !last[id].ok && now - last[id].t >= AGAIN_GAP && !(S.c[id] && S.c[id][1] <= t) && !isBack(id))
+  const now = Date.now(), t = today(), U = unlockedWords();
+  return Object.keys(last).filter((id) => BYID[id] && !last[id].ok && now - last[id].t >= AGAIN_GAP && !(S.c[id] && S.c[id][1] <= t) && !isBack(id) && wordsOpen(BYID[id], U))
     .sort((a, b) => last[a].t - last[b].t);
 }
 const toReview = () => dueIds().length + againIds().length;
@@ -1948,6 +1962,20 @@ function generatedItems(sentences) {
   for (const s of sentences) out.push(...reasked(s), ...reaskedQue(s));
   return out;
 }
+/* Unlocked words. A word is its dictionary form (src/add-words.mjs works them out for the sentences and the lessons); the
+   little words go by family, the first of each group (minha → meu, na → no, tô → estar; a+b is both: pro → para + o). */
+const WORD_FAMILIES = "o a os as|um uma uns umas|no na nos nas|do da dos das|ao à aos às|pelo pela pelos pelas|dele dela deles delas|nele nela neles nelas|nesse nessa nesses nessas|neste nesta nestes nestas|naquele naquela naqueles naquelas|desse dessa desses dessas|deste desta destes destas|daquele daquela daqueles daquelas|ele ela eles elas|você vocês cê cês vc|meu minha meus minhas|seu sua seus suas|teu tua teus tuas|nosso nossa nossos nossas|esse essa esses essas|este esta estes estas|aquele aquela aqueles aquelas|muito muita muitos muitas|pouco pouca poucos poucas|todo toda todos todas|outro outra outros outras|tanto tanta tantos tantas|quanto quanta quantos quantas|algum alguma alguns algumas|nenhum nenhuma nenhuns nenhumas|mesmo mesma mesmos mesmas|qual quais|estar tô tá tava tavam tamo|para pra|para+o pro pros pras|em+um num numa nuns numas";
+const WORD_OF = {};
+for (const g of WORD_FAMILIES.split("|")) { const [k, ...forms] = g.split(" "); for (const f of [k, ...forms]) WORD_OF[f] = k.split("+"); }
+const wordKeys = (x) => (String(x || "").toLowerCase().normalize("NFC").match(/[\p{L}\p{N}]+/gu) || []).flatMap((w) => WORD_OF[w] || [w]);
+/* The words a question unlocks once you've answered it: the ones src/add-words.mjs worked out (lm), a verb's word card or
+   person drill the verb, a re-asked sentence the word it asks for. A translation unlocks nothing. */
+function itemTeaches(s) {
+  if (!s || s.t === "tr") return [];
+  if (typeof s.lm === "string") return s.lm ? s.lm.split(" ") : [];
+  if ((s.t === "wd" || s.t === "cj") && s.w) return [String(s.w.root).toLowerCase().normalize("NFC")];
+  return wordKeys(s.cloze);
+}
 /* @insights-end */
 let topicMemo = { key: "", stats: {} };
 function myTopicStats() {
@@ -3043,6 +3071,11 @@ function route() {
       const i = Play.resumeAt; Play.resumeAt = null;
       if (i < Play.queue.length) { Play.idx = i; renderQuestion(); window.scrollTo(0, 0); } else renderSummary();
     } else if (back && Play.queue.length) { if (Play.done) renderSummary(true); else resumeRound(back); }
+    else if (!COURSE && lessonsDoneCount() && !Play.courseTried) {
+      // The words of the lessons you've finished count as unlocked (see unlockedWords): load the course first, once.
+      Play.courseTried = true; $("#view").replaceChildren(h("p", { class: "loading" }, "Loading…"));
+      loadCourse().catch(() => {}).then(() => { if (location.hash === "#play") route(); });
+    }
     else { Play.resumeAt = null; startRound(); }
   }
   else if (location.hash === "#sentences") { renderSentences(); window.scrollTo(0, 0); }
@@ -3058,7 +3091,7 @@ window.addEventListener("hashchange", (e) => {
 });
 
 /* Testing on this computer only (never on the published app): the state, for the browser's console. */
-if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) window.__mil = { get Play() { return Play; }, get S() { return S; }, BYID, get GEN() { return GEN; }, get Plan() { return Plan; }, myTopicStats, topicState, setPlan, route };
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) window.__mil = { get Play() { return Play; }, get S() { return S; }, BYID, get GEN() { return GEN; }, get Plan() { return Plan; }, myTopicStats, topicState, setPlan, route, unlockedWords, wordsOpen, newPool, dueIds, againIds };
 
 /* ---------- boot ---------- */
 fetch("sentences.json", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((list) => {

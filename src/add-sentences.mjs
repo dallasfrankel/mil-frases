@@ -9,6 +9,9 @@
 //           sentences, focus the words that are the point (cloze is set to the first of them, for lists and links)
 // dx = lesson days a sentence was written for (src/add-lessons.mjs adds them to d); g on a task = the topics it was written
 // for (kept as gx; src/add-topics.mjs adds the rest), and its topics' lesson days go into dx.
+// before = an id: a new item goes just before it in the order (where new sentences come from), not at the end. The words
+// that whole-sentence translations need are taught this way (src/new-words.json), well before the translations.
+// Then src/add-words.mjs works out the words each item teaches and each translation needs.
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 
 const root = new URL("../", import.meta.url);
@@ -26,6 +29,7 @@ for (const s of NEW) {
   seenIds.add(s.id);
   if (!["", "tf", "two", "tr"].includes(t)) problems.push(`${where}: unknown t "${t}"`);
   if (!["A1", "A2", "B1"].includes(s.level)) problems.push(`${where}: level`);
+  if (s.before && !/^f\d{4}$/.test(s.before)) problems.push(`${where}: before must be an id`);
   for (const k of ["pt", "en", "level", "why"]) if (!s[k]) problems.push(`${where}: missing ${k}`);
   for (const g of s.g || []) if (!TOPICS[g]) problems.push(`${where}: unknown topic ${g}`);
   if (t === "" ) {
@@ -63,9 +67,14 @@ for (const raw of NEW) {
     const days = new Set([...(s.dx || []), ...s.gx.flatMap((g) => TOPICS[g].days || [])]);
     if (days.size) s.dx = [...days].sort((a, b) => a - b);
   }
+  const before = s.before; delete s.before;
   const i = S.findIndex((x) => x.id === s.id);
-  if (i >= 0) { S[i] = Object.assign({}, s, S[i].sp ? { sp: S[i].sp } : {}, S[i].d ? { d: S[i].d } : {}, S[i].g ? { g: S[i].g } : {}); updated++; }
-  else { S.push(s); added++; }
+  if (i >= 0) { S[i] = Object.assign({}, s, S[i].sp ? { sp: S[i].sp } : {}, S[i].d ? { d: S[i].d } : {}, S[i].g ? { g: S[i].g } : {}, S[i].lm !== undefined ? { lm: S[i].lm } : {}, S[i].vw ? { vw: S[i].vw } : {}); updated++; }
+  else {
+    const at = before ? S.findIndex((x) => x.id === before) : -1;
+    if (at >= 0) S.splice(at, 0, s); else S.push(s);
+    added++;
+  }
 }
 writeFileSync(new URL("sentences.json", root), JSON.stringify(S));
 console.log(`${added} added, ${updated} updated: ${S.length} sentences`);
