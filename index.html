@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="e36f1274a7">
+<meta name="mil-version" content="75b0018355">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -155,6 +155,8 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .seg button { border: none; background: none; padding: 5px 11px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
 .seg button.on { background: var(--accent); color: var(--accent-ink); }
 .stage { display: grid; gap: 16px; justify-items: center; text-align: center; padding-block: 14px 2px; min-width: 0; }
+.mute-btn svg { width: 19px; height: 19px; }
+.mute-btn.off { color: var(--muted); }
 .star-btn { color: var(--muted); }
 .star-btn svg { width: 20px; height: 20px; fill: none; }
 .star-btn.on { color: var(--sun); border-color: var(--sun); background: var(--sun-soft); }
@@ -309,6 +311,7 @@ const ICON = {
   close: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
   check: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.6 2.6L12 5.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   star: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2l2.4 5 5.5.7-4 3.8 1 5.4L10 14.5l-4.9 2.6 1-5.4-4-3.8 5.5-.7z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+  mute: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor"/><path d="M13.5 7.5l5 5M18.5 7.5l-5 5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
   speaker: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor"/><path d="M13 7a4 4 0 0 1 0 6M15.5 4.5a7.5 7.5 0 0 1 0 11" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
 };
 let toastTimer;
@@ -356,6 +359,20 @@ function fillVoiceSelect(sel) {
 }
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = refreshVoice;
 refreshVoice();
+/* Stop anything being read aloud right now. */
+function hush() {
+  try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) {}
+  try { Voice.tts && (Voice.tts.stop || Voice.tts.cancel) && (Voice.tts.stop || Voice.tts.cancel).call(Voice.tts); } catch (e) {}
+}
+/* The play bar's mute: turns off reading the sentence aloud after each answer (same as the Settings switch). Listen still works. */
+function muteButton() {
+  const b = h("button", { class: "icon-btn mute-btn", type: "button" });
+  const paint = () => { const on = S.set.audio !== false; b.innerHTML = on ? ICON.speaker : ICON.mute; b.classList.toggle("off", !on); b.setAttribute("aria-pressed", String(!on)); b.title = on ? "Mute: stop reading sentences aloud" : "Muted: tap to read sentences aloud again"; b.setAttribute("aria-label", b.title); };
+  b.addEventListener("pointerdown", (e) => e.preventDefault());   // keeps the keyboard up mid-answer
+  b.addEventListener("click", () => { S.set.audio = S.set.audio === false; S.st = Date.now(); save(); if (!S.set.audio) hush(); paint(); });
+  paint();
+  return b;
+}
 async function say(text, slow = false) {
   text = String(text || "").trim(); if (!text) return;
   if (Voice.mode === "claude") {
@@ -1175,6 +1192,7 @@ function renderQuestion() {
   const bar = h("div", { class: "playbar" },
     h("a", { class: "icon-btn", href: "#home", title: "Stop and see stats", "aria-label": "Stop", html: ICON.close }),
     dots, ALLOW_PICK ? h("div", { class: "seg", role: "group", "aria-label": "Answer mode" }, segBtn("type", "Type"), segBtn("choice", "Pick")) : null,
+    muteButton(),
     starButton(id, "icon-btn star-btn", (on) => {
       if (Play.answered && Play.onStar) Play.onStar(on);
       if (on && !lsGet("mil-star-hint")) { lsSet("mil-star-hint", "1"); toast("Marked important: it comes back twice as often. Practice them any time from the home screen."); }
@@ -1429,7 +1447,7 @@ function finish(ok, info) {
   Play.ro.observe(sheet);
   const sfx = ok ? (res && res.m === 4 && (!before.card || before.card[0] < 4) ? "mastered" : "right") : null;
   if (sfx) playSfx(sfx);
-  if (S.set.audio) { if (sfx && S.set.sounds !== false) setTimeout(() => say(s.pt), sfx === "mastered" ? 750 : 420); else say(s.pt); }
+  if (S.set.audio) { if (sfx && S.set.sounds !== false) setTimeout(() => { if (S.set.audio) say(s.pt); }, sfx === "mastered" ? 750 : 420); else say(s.pt); }
   renderPill();
   // Focus Next (so Enter moves on) without scrolling the page.
   setTimeout(() => nextBtn.focus({ preventScroll: true }), 30);
