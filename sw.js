@@ -1,5 +1,5 @@
-// Mil Frases offline cache, version 38a8635e44
-const CACHE = "mil-frases-38a8635e44";
+// Mil Frases offline cache, version efb491a8bb
+const CACHE = "mil-frases-efb491a8bb";
 const CORE = ["./", "./index.html", "./sentences.json", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
@@ -10,8 +10,8 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
   if (url.origin === location.origin) {
-    // The app and its sentences: try the network (so updates arrive), fall back to the cache when offline or slow.
-    e.respondWith(Promise.race([fetch(e.request), timeout(4000)])
+    // The app and its sentences: ask the server (revalidating, so a new version arrives on the next open), fall back to the cache when offline or slow.
+    e.respondWith(Promise.race([fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" }), timeout(4000)])
       .then((r) => { if (r && r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return r; })
       .catch(() => caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || caches.match("./index.html"))));
   } else if (/(^|\.)fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {

@@ -10,6 +10,7 @@ const head = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
+<meta name="mil-version" content="${version}">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -44,8 +45,8 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
   if (url.origin === location.origin) {
-    // The app and its sentences: try the network (so updates arrive), fall back to the cache when offline or slow.
-    e.respondWith(Promise.race([fetch(e.request), timeout(4000)])
+    // The app and its sentences: ask the server (revalidating, so a new version arrives on the next open), fall back to the cache when offline or slow.
+    e.respondWith(Promise.race([fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" }), timeout(4000)])
       .then((r) => { if (r && r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return r; })
       .catch(() => caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || caches.match("./index.html"))));
   } else if (/(^|\\.)fonts\\.(googleapis|gstatic)\\.com$/.test(url.hostname)) {

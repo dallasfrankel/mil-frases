@@ -2,6 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
+<meta name="mil-version" content="efb491a8bb">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -511,10 +512,14 @@ Sync.cfg = Object.assign({ url: HOME_SERVER, on: true, sent: {}, upTo: 0 }, Sync
 const syncSave = () => lsSet(SYNC_KEY, JSON.stringify(Sync.cfg));
 const strHash = (str) => { let x = 5381; for (let i = 0; i < str.length; i++) x = (x * 33 + str.charCodeAt(i)) | 0; return (x >>> 0).toString(36) + "." + str.length; };
 const pendingAnswers = () => allAnswers().filter((x) => x.t > (Sync.cfg.upTo || 0));
+const APP_VERSION = (document.querySelector('meta[name="mil-version"]') || {}).content || "";
+/* Chrome asks before a page may reach devices on the local network; "denied" means it was blocked once and won't ask again. */
+async function localNetState() { try { return (await navigator.permissions.query({ name: "local-network" })).state; } catch (e) { return "unknown"; } }
+const BLOCKED_MSG = "Chrome is blocking access to the local network, so the app can't reach the computer. Open dallasfrankel.github.io/mil-frases in Chrome, tap the icon left of the address, then Permissions, and allow Local network.";
 async function syncNow(why) {
   if (!OFFLINE_BUILD || Sync.busy || !Sync.cfg.on || !Sync.cfg.url) return 0;
   if (why !== "manual" && (!navigator.onLine || Date.now() - Sync.lastTry < 30000)) return 0;
-  Sync.busy = true; Sync.lastTry = Date.now(); fillSyncBox();
+  Sync.busy = true; Sync.lastTry = Date.now(); fillSyncBox(); fillPending();
   let restored = false, added = 0;
   try {
     // Only the days that changed since the last send; the hashes are taken now, so answers given meanwhile go next time.
@@ -541,6 +546,7 @@ async function syncNow(why) {
     Sync.cfg.at = Date.now(); Sync.cfg.error = null;
   } catch (e) {
     Sync.cfg.error = e && e.status ? "The computer answered with an error. It will try again next time."
+      : (await localNetState()) === "denied" ? BLOCKED_MSG
       : "Couldn't reach the computer. It sends by itself when you're on the home Wi-Fi and the computer is on.";
     Sync.cfg.errorAt = Date.now();
   } finally {
@@ -571,7 +577,8 @@ function fillSyncBox() {
     h("label", { for: "sync-on" }, "Send by itself", on),
     h("div", { class: "row" },
       h("button", { class: "btn small", type: "button", disabled: Sync.busy, onclick: async () => { const n = await syncNow("manual"); if (!Sync.cfg.error) toast(n ? `Sent ${n} new answer${n === 1 ? "" : "s"}.` : "Sent. The computer already had everything."); } }, "Send now")),
-    h("label", { for: "sync-url", class: "note" }, "Computer's address"), h("div", { class: "row", style: "flex-wrap:nowrap" }, url, saveUrl));
+    h("label", { for: "sync-url", class: "note" }, "Computer's address"), h("div", { class: "row", style: "flex-wrap:nowrap" }, url, saveUrl),
+    APP_VERSION ? h("p", { class: "note", style: "margin:0" }, "App version " + APP_VERSION) : null);
 }
 
 /* Copy for Claude: when the computer can't be reached, the waiting answers can still be copied and pasted into the chat. */
@@ -596,11 +603,18 @@ function renderPendingCard() { PendUI.el = h("div", { id: "pending", style: "dis
 function fillPending() {
   const el = PendUI.el; if (!el || !el.isConnected && el.childElementCount) return;
   const list = pendingAnswers();
-  if (!list.length || Sync.busy || !Sync.cfg.on || !Sync.cfg.error) { el.replaceChildren(); return; }
+  if (!Sync.cfg.on) { el.replaceChildren(); return; }
+  if (!list.length || Sync.busy || !Sync.cfg.error) {
+    const c = Sync.cfg, line = Sync.busy ? "Sending to Claude's computer…"
+      : c.at && !(c.error && (c.errorAt || 0) > c.at) ? `Sent to Claude's computer ${dayNum(c.at) === today() ? "today" : new Date(c.at).toLocaleDateString()} at ${new Date(c.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`
+      : c.error ? c.error : "Sends to Claude's computer by itself when you're on the home Wi-Fi.";
+    el.replaceChildren(h("p", { class: "note", style: "margin:0;text-align:center" }, line));
+    return;
+  }
   const n = list.length;
   el.replaceChildren(h("section", { class: "card" },
     h("div", {}, h("b", {}, `${n} answer${n === 1 ? "" : "s"} waiting for the computer`),
-      h("div", { class: "note" }, "They go by themselves next time you're on the home Wi-Fi. Or copy them and paste them into your chat with Claude.")),
+      h("div", { class: "note" }, Sync.cfg.error === BLOCKED_MSG ? BLOCKED_MSG : "They go by themselves next time you're on the home Wi-Fi. Or copy them and paste them into your chat with Claude.")),
     h("div", { class: "row" },
       h("button", { class: "btn small primary", type: "button", onclick: () => syncNow("manual") }, "Try again"),
       h("button", { class: "btn small", type: "button", onclick: async () => { if (await copyText(claudeBundle(list))) toast(`Copied ${n} answer${n === 1 ? "" : "s"}. Paste them into your chat with Claude.`); else toast("Couldn't copy. Try again."); } }, "Copy for Claude"))));
