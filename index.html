@@ -136,6 +136,9 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 /* Settings */
 .set { display: grid; gap: 10px; }
 .set label { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; }
+.txt-in { width: 100%; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 9px 10px; font-size: 15px; }
+.sync-box { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.sync-box .err { color: var(--bad); }
 .set select { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 6px 8px; max-width: 60%; }
 .set input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
 .days-in { width: 76px; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 6px 8px; font-variant-numeric: tabular-nums; text-align: right; flex: none; }
@@ -244,7 +247,8 @@ let installPrompt = null;
 if (OFFLINE_BUILD) {
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; if (location.hash !== "#play" && typeof renderHome === "function" && SENT.length) renderHome(); });
   window.addEventListener("appinstalled", () => { installPrompt = null; });
-  window.addEventListener("online", () => renderPill());
+  window.addEventListener("online", () => { renderPill(); syncNow("online"); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && SENT.length) syncNow("resume"); });
   window.addEventListener("offline", () => renderPill());
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // ask Android not to clear progress
 }
@@ -331,6 +335,44 @@ async function say(text, slow = false) {
   }
 }
 
+/* ---------- sounds: small bells for right answers, mastery and a finished round (Web Audio: nothing to download, works offline) ---------- */
+const Sfx = { ctx: null, bus: null };
+function sfxCtx() {
+  try {
+    if (!Sfx.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+      Sfx.ctx = new AC();
+      const comp = Sfx.ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+      Sfx.bus = Sfx.ctx.createGain(); Sfx.bus.gain.value = 0.9;
+      Sfx.bus.connect(comp).connect(Sfx.ctx.destination);
+    }
+    if (Sfx.ctx.state === "suspended") Sfx.ctx.resume();
+    return Sfx.ctx;
+  } catch (e) { return null; }
+}
+/* One struck bell: the note plus a few quiet overtones; the higher ones fade first, like a real bell. */
+function bell(ctx, dest, t, freq, dur, vol) {
+  for (const [mult, amp] of [[1, 1], [2, 0.3], [3, 0.12], [5.4, 0.05]]) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), d = dur / Math.sqrt(mult);
+    o.type = "sine"; o.frequency.value = freq * mult;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol * amp, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g).connect(dest); o.start(t); o.stop(t + d + 0.05);
+  }
+}
+const SFX_NOTES = {
+  right: [[0, 1046.5, 0.45, 0.24], [0.085, 1568, 0.8, 0.22]],                                          // C6 → G6: "ding-ding"
+  mastered: [[0, 1046.5, 0.5, 0.2], [0.07, 1318.5, 0.5, 0.2], [0.14, 1568, 0.6, 0.2], [0.21, 2093, 1.2, 0.2], [0.21, 1046.5, 1.2, 0.1]],   // C E G C sparkle
+  round: [[0, 784, 0.4, 0.18], [0.1, 1046.5, 0.4, 0.18], [0.2, 1318.5, 0.45, 0.18], [0.32, 1046.5, 1.5, 0.13], [0.32, 1318.5, 1.5, 0.13], [0.32, 1568, 1.5, 0.13], [0.32, 2093, 1.5, 0.08]],
+};
+function playSfx(kind, dest) {
+  if (S.set.sounds === false || !SFX_NOTES[kind]) return;
+  const ctx = dest ? dest.context : sfxCtx(); if (!ctx) return;
+  const t = ctx.currentTime + 0.02;
+  for (const [dt, f, d, v] of SFX_NOTES[kind]) bell(ctx, dest || Sfx.bus, t + dt, f, d, v);
+}
+
 /* ---------- data ---------- */
 let SENT = [], BYID = {}, ORDER = {};
 /* card: [mastery step 0–4, due day, times seen, right, wrong, last change ms, last review day, situation that set the due day] */
@@ -354,7 +396,7 @@ const PRESETS = {
   standard: { newRight: 90, newWrong: 1, right1: 1, right2: 4, right3: 10, right4: 30, wrong: 1, checkup: 90, wrongMastered: 1 },
   slower: { newRight: 180, newWrong: 1, right1: 2, right2: 7, right3: 21, right4: 60, wrong: 1, checkup: 180, wrongMastered: 2 },
 };
-const DEFAULT_SET = { perDay: 25, mode: "type", audio: true, showEn: true, accents: "ignore" };
+const DEFAULT_SET = { perDay: 25, mode: "type", audio: true, showEn: true, accents: "ignore", sounds: true };
 function T() {   // the current timing; also reads the short-lived days/masteredDays/missDays settings
   const t = Object.assign({}, PRESETS.standard), st = S.set;
   if (Array.isArray(st.days) && st.days.length === 4) [t.right1, t.right2, t.right3, t.right4] = st.days;
@@ -456,6 +498,113 @@ function persistHist(k) {
   }, 2000);
 }
 const allAnswers = () => Object.keys(Hist.days).sort().flatMap((d) => Hist.days[d]);
+
+/* ---------- offline app: send progress and every answer to a private GitHub repo, so Claude can read them ---------- */
+/* Settings → "Send my data to Claude". It uses a fine-grained GitHub token that can only read and write that one repo; the token stays on this phone.
+   Repo layout: progress.json (the same object as S) and answers/<YYYY-MM-DD>.json ({ e: [...] }, like the Claude version's answer log). */
+const SYNC_KEY = "mil-sync-v1";
+const Sync = { cfg: null, busy: false, lastTry: 0 };
+try { Sync.cfg = JSON.parse(lsGet(SYNC_KEY) || "null"); } catch (e) { Sync.cfg = null; }
+const syncSave = () => lsSet(SYNC_KEY, JSON.stringify(Sync.cfg));
+const strHash = (str) => { let x = 5381; for (let i = 0; i < str.length; i++) x = (x * 33 + str.charCodeAt(i)) | 0; return (x >>> 0).toString(36) + "." + str.length; };
+const b64encode = (str) => { const b = new TextEncoder().encode(str); let bin = ""; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(bin); };
+const b64decode = (b64) => new TextDecoder().decode(Uint8Array.from(atob(String(b64).replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+const onCellular = () => { const c = navigator.connection; return !!(c && c.type === "cellular"); };
+async function ghFile(path, method = "GET", body) {
+  const r = await fetch(`https://api.github.com/repos/${Sync.cfg.repo}/contents/${path}`, {
+    method, cache: "no-store", body: body ? JSON.stringify(body) : undefined,
+    headers: { Authorization: `Bearer ${Sync.cfg.token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+  });
+  if (method === "GET" && r.status === 404) {
+    // 404 means "no such file" when the repo itself is reachable; check that once so a wrong repo name is reported properly
+    const repo = await fetch(`https://api.github.com/repos/${Sync.cfg.repo}`, { cache: "no-store", headers: { Authorization: `Bearer ${Sync.cfg.token}`, Accept: "application/vnd.github+json" } });
+    if (!repo.ok) { const err = new Error("repo " + repo.status); err.status = repo.status === 401 ? 401 : 404; throw err; }
+    return null;
+  }
+  if (!r.ok) { const err = new Error("github " + r.status); err.status = r.status; throw err; }
+  return r.json();
+}
+const readJSON = (file) => (file && file.content ? JSON.parse(b64decode(file.content)) : null);
+async function syncNow(why) {
+  if (!OFFLINE_BUILD || !Sync.cfg || !Sync.cfg.token || Sync.busy || !navigator.onLine) return;
+  if (why !== "manual") {
+    if (Sync.cfg.wifiOnly !== false && onCellular()) return;          // "Only on Wi-Fi"
+    if (Date.now() - Sync.lastTry < 30000) return;
+  }
+  Sync.busy = true; Sync.lastTry = Date.now(); fillSyncBox();
+  let restored = false, sentAnswers = 0;
+  try {
+    // Progress: merge with the repo's copy first (so a phone that lost its data gets it back), then send if anything is new.
+    const pf = await ghFile("progress.json"), remote = readJSON(pf);
+    if (remote) {
+      const before = JSON.stringify(S);
+      S = merge(remote, S);
+      if (JSON.stringify(S) !== before) { lsSet("mil-frases-v1", JSON.stringify(S)); restored = true; }
+    }
+    const mine = JSON.stringify(S);
+    if (!remote || mine !== JSON.stringify(merge(remote, blank()))) await ghFile("progress.json", "PUT", { message: `Progress ${dayKey(today())}`, content: b64encode(mine), sha: pf ? pf.sha : undefined });
+    // Answers: one file per day; only days that changed since the last send.
+    Sync.cfg.sent = Sync.cfg.sent || {};
+    for (const d of Object.keys(Hist.days).sort()) {
+      if (Sync.cfg.sent[d] === strHash(JSON.stringify(Hist.days[d]))) continue;
+      const af = await ghFile(`answers/${d}.json`), had = (readJSON(af) || {}).e || [];
+      const all = mergeEntries(had, Hist.days[d]);
+      if (JSON.stringify(all) !== JSON.stringify(had)) { await ghFile(`answers/${d}.json`, "PUT", { message: `Answers ${d}`, content: b64encode(JSON.stringify({ e: all })), sha: af ? af.sha : undefined }); sentAnswers += all.length - had.length; }
+      Hist.days[d] = all;
+      Sync.cfg.sent[d] = strHash(JSON.stringify(all));
+    }
+    saveHistLocal();
+    Sync.cfg.at = Date.now(); Sync.cfg.error = null;
+  } catch (e) {
+    const st = e && e.status;
+    Sync.cfg.error = st === 401 ? "GitHub refused the token (wrong or expired). Paste a new one."
+      : st === 403 ? "The token can't write to that repo. Give it Contents: Read and write."
+      : st === 404 ? `Can't find ${Sync.cfg.repo}. Check the name, and that the token includes that repo.`
+      : st === 409 || st === 422 ? "GitHub was busy saving. It will try again next time."
+      : "Couldn't reach GitHub. It will try again next time you're online.";
+    Sync.cfg.errorAt = Date.now();
+  } finally {
+    Sync.busy = false; syncSave(); fillSyncBox();
+    if (restored && SENT.length && location.hash !== "#play") route();
+  }
+  return sentAnswers;
+}
+function syncStatusText() {
+  const c = Sync.cfg;
+  if (Sync.busy) return "Sending…";
+  if (c && c.error && (!c.at || (c.errorAt || 0) > c.at)) return c.error;
+  if (c && c.at) { const d = new Date(c.at), sameDay = dayNum(c.at) === today(); return `Last sent ${sameDay ? "today" : d.toLocaleDateString()} at ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`; }
+  return "Not sent yet.";
+}
+const SyncUI = { box: null };
+function renderSyncBox() { SyncUI.box = h("div", { class: "sync-box", id: "sync-box" }); fillSyncBox(); return SyncUI.box; }
+function fillSyncBox() {
+  const box = SyncUI.box; if (!box || !box.isConnected && box.childElementCount) return;
+  const intro = h("p", { class: "note", style: "margin:0" }, "Your progress and every answer go to a private GitHub repo when you open the app (and after each round), so Claude can read them when you ask. The token stays on this phone.");
+  if (!Sync.cfg || !Sync.cfg.token) {
+    const repo = h("input", { class: "txt-in", type: "text", id: "sync-repo", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-label": "Repo" });
+    repo.value = (Sync.cfg && Sync.cfg.repo) || "dallasfrankel/mil-frases-data";
+    const tok = h("input", { class: "txt-in", type: "password", id: "sync-token", autocomplete: "off", placeholder: "github_pat_…", "aria-label": "GitHub token" });
+    const go = h("button", { class: "btn small primary", type: "button" }, "Save and send now");
+    go.addEventListener("click", async () => {
+      if (!/^[\w.-]+\/[\w.-]+$/.test(repo.value.trim()) || !tok.value.trim()) { toast("Fill in the repo (name/repo) and the token."); return; }
+      Sync.cfg = { repo: repo.value.trim(), token: tok.value.trim(), wifiOnly: true, sent: {} }; syncSave();
+      await syncNow("manual"); if (!Sync.cfg.error) toast("Sent to your repo.");
+    });
+    box.replaceChildren(h("b", {}, "Send my data to Claude"), intro,
+      h("label", { for: "sync-repo", class: "note" }, "Repo"), repo, h("label", { for: "sync-token", class: "note" }, "Token"), tok, h("div", { class: "row" }, go));
+    return;
+  }
+  const wifi = h("input", { type: "checkbox", id: "sync-wifi" }); wifi.checked = Sync.cfg.wifiOnly !== false;
+  wifi.addEventListener("change", () => { Sync.cfg.wifiOnly = wifi.checked; syncSave(); });
+  const st = syncStatusText(), bad = Sync.cfg.error && st === Sync.cfg.error;
+  box.replaceChildren(h("b", {}, "Send my data to Claude"), intro,
+    h("p", { class: "note" + (bad ? " err" : ""), style: "margin:0", "aria-live": "polite" }, `To ${Sync.cfg.repo}. ${st}`),
+    h("label", { for: "sync-wifi" }, "Only on Wi-Fi", wifi),
+    h("div", { class: "row" },
+      h("button", { class: "btn small", type: "button", disabled: Sync.busy, onclick: async () => { const n = await syncNow("manual"); if (!Sync.cfg.error) toast(n ? `Sent (${n} new answer${n === 1 ? "" : "s"}).` : "Sent. Everything was already there."); } }, "Send now"),
+      h("button", { class: "btn small", type: "button", onclick: () => { Sync.cfg.token = ""; Sync.cfg.error = null; syncSave(); fillSyncBox(); } }, "Remove the token")));
+}
 
 /* ---------- top pill ---------- */
 function renderPill() {
@@ -629,6 +778,7 @@ function renderSettings() {
       ALLOW_PICK ? h("label", { for: "set-mode" }, "How to answer", mode) : null,
       timing,
       h("label", { for: "set-audio" }, "Read the sentence aloud after you answer", chk("set-audio", "audio")),
+      h("label", { for: "set-sounds" }, "Sounds when you're right", (() => { const c = chk("set-sounds", "sounds"); c.addEventListener("change", () => { if (c.checked) playSfx("right"); }); return c; })()),
       h("label", { for: "set-en" }, "Show the English right away", chk("set-en", "showEn")),
       h("label", { for: "set-accents" }, "Accents", accentSel),
       h("label", { for: "set-voice" }, "Voice", voice),
@@ -637,7 +787,7 @@ function renderSettings() {
         : "Progress is saved in this browser."),
       OFFLINE_BUILD ? null : h("p", { class: "note", style: "margin:0" }, "On Android: open this page in Chrome, tap ⋮, then Add to Home screen, to get an app icon."),
       h("p", { class: "note", style: "margin:0" }, "No Brazilian voice in the list? On Android go to Settings → System → Languages → Text-to-speech output → Google, and install Portuguese (Brazil)."),
-      dataBlock, resetRow));
+      dataBlock, OFFLINE_BUILD ? renderSyncBox() : null, resetRow));
 }
 
 /* ---------- review timing ---------- */
@@ -947,6 +1097,7 @@ function finish(ok, info) {
     sheet.className = "sheet good"; lbl.textContent = "Counted as right"; answerLine?.remove(); nearLine?.remove();
     infoEl.textContent = nextInfo(r2, true); nextBtn.textContent = nextLabel();
     e.currentTarget.remove(); fillMeta(); renderPill();
+    playSfx(r2 && r2.m === 4 && (!before.card || before.card[0] < 4) ? "mastered" : "right");
   } }, "My answer was right. Count it.") : null;
   // The explanation (word card, why, tip) starts closed on every sentence and opens only when Explain is tapped.
   const panel = s.w || s.why || s.tip ? h("div", { class: "explain" },
@@ -970,7 +1121,9 @@ function finish(ok, info) {
   $("#view").append(sheet);
   Play.ro = new ResizeObserver(() => $("#view").style.setProperty("--sheet-h", sheet.offsetHeight + "px"));
   Play.ro.observe(sheet);
-  if (S.set.audio) say(s.pt);
+  const sfx = ok ? (res && res.m === 4 && (!before.card || before.card[0] < 4) ? "mastered" : "right") : null;
+  if (sfx) playSfx(sfx);
+  if (S.set.audio) { if (sfx && S.set.sounds !== false) setTimeout(() => say(s.pt), sfx === "mastered" ? 750 : 420); else say(s.pt); }
   renderPill();
   // Focus Next (so Enter moves on) without scrolling the page.
   setTimeout(() => nextBtn.focus({ preventScroll: true }), 30);
@@ -996,6 +1149,8 @@ function nextQuestion() {
   else renderSummary();
 }
 function renderSummary() {
+  playSfx("round");
+  if (OFFLINE_BUILD) syncNow("round");
   const right = Play.results.filter((r) => r.ok).length;
   const due = dueIds().length, nl = Math.min(newLeftToday(), unseen().length);
   $("#view").replaceChildren(
@@ -1025,6 +1180,7 @@ window.addEventListener("hashchange", route);
 /* ---------- boot ---------- */
 fetch("sentences.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((list) => {
   SENT = list; list.forEach((s, i) => { BYID[s.id] = s; ORDER[s.id] = i; }); route();
+  if (OFFLINE_BUILD) setTimeout(() => syncNow("open"), 800);
 }).catch(() => { $("#view").replaceChildren(h("p", { class: "loading" }, "The sentences didn't load. Reload the page to try again.")); });
 
 (async () => {
