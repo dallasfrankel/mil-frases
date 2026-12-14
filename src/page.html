@@ -505,8 +505,8 @@ const dueIds = () => { const t = today(); return Object.keys(S.c).filter((id) =>
 const todayLog = () => S.log[dayKey(today())] || [0, 0, 0];
 const newLeftToday = () => Math.max(0, S.set.perDay - todayLog()[2]);
 const unseen = () => SENT.filter((s) => !S.c[s.id]);
-/* Missed earlier today: back once more in a later round the same day (at least AGAIN_GAP after the miss), ahead of new
-   sentences, until you get it right in one of those later rounds. These rounds don't change the schedule (it still comes
+/* Missed earlier today: back in a later round the same day (at least AGAIN_GAP after the miss), mixed in with new
+   sentences (at most half the round, see startRound), until you get it right in one of those later rounds. These rounds don't change the schedule (it still comes
    back as planned, tomorrow after a miss). Worked out from today's answer log: the latest first-try or later-today answer
    per sentence (near misses and end-of-round repeats don't count). */
 const AGAIN_GAP = 10 * 60 * 1000;
@@ -786,7 +786,7 @@ function renderHome() {
       h("div", {}, h("b", {}, tl[0]), h("span", {}, "done today"))),
     due + nl ? h("a", { class: "btn primary big", href: "#play" }, tl[0] ? "Keep going" : "Start a round of 10")
       : h("div", { class: "row" }, h("button", { class: "btn primary big", type: "button", onclick: () => { Play.extraNew = 10; location.hash = "#play"; } }, "Learn 10 more new sentences")),
-    h("p", { class: "note", style: "margin:0" }, `Get a sentence right 4 times in a row and it's mastered (a new one you get right the very first time is mastered at once). Reviews come back after ${daysText()} (half that for ★ important ones, a month at most). Misses repeat at the end of the round until you get them, come back once more later today (ahead of new ones), then ${whenText(T().wrong)}. Change the timing in Settings.`));
+    h("p", { class: "note", style: "margin:0" }, `Get a sentence right 4 times in a row and it's mastered (a new one you get right the very first time is mastered at once). Reviews come back after ${daysText()} (half that for ★ important ones, a month at most). Misses repeat at the end of the round until you get them, come back later today (mixed in with new ones, at most half a round), then ${whenText(T().wrong)}. Change the timing in Settings.`));
   const installCard = OFFLINE_BUILD && installPrompt ? h("section", { class: "card" },
     h("div", { class: "row", style: "justify-content:space-between" }, h("b", {}, "Install Mil Frases"),
       h("button", { class: "btn primary small", type: "button", onclick: async () => { const p = installPrompt; installPrompt = null; try { await p.prompt(); } catch (e) {} renderHome(); } }, "Install")),
@@ -1111,10 +1111,19 @@ function startRound() {
   let ids;
   if (Play.only === "star") ids = starRoundIds();
   else {
-    const reviews = dueIds(), again = againIds();
-    const fresh = unseen().slice(0, newLeftToday() + Play.extraNew).map((s) => s.id);
-    Play.againSet = new Set(again);
-    ids = [...reviews, ...again, ...fresh];
+    // Due reviews first. Misses from earlier today take at most half of what's left, mixed in with new sentences that fill
+    // the rest (past the daily number of new ones if needed, so a round is never all repeats while new ones remain).
+    const reviews = dueIds().slice(0, 10), again = againIds(), left = 10 - reviews.length, pool = unseen();
+    let nAgain = 0, nNew = Math.min(newLeftToday() + Play.extraNew, left, pool.length);
+    if (again.length) {
+      nAgain = Math.min(again.length, Math.floor(left / 2));
+      nNew = Math.min(pool.length, left - nAgain);
+      nAgain = Math.min(again.length, left - nNew);            // not enough new ones left: more repeats instead
+    }
+    const fresh = pool.slice(0, nNew).map((s) => s.id), rep = again.slice(0, nAgain), mixed = [];
+    for (let i = 0; i < Math.max(fresh.length, rep.length); i++) { if (fresh[i]) mixed.push(fresh[i]); if (rep[i]) mixed.push(rep[i]); }
+    Play.againSet = new Set(rep);
+    ids = [...reviews, ...mixed];
   }
   Play.extraNew = 0;
   Play.queue = ids.slice(0, 10).map((id) => ({ id, retry: false, again: Play.only !== "star" && !!Play.againSet?.has(id) }));
