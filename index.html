@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="34bf4a57d5">
+<meta name="mil-version" content="1cefa0bced">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -2111,7 +2111,7 @@ function finish(ok, info) {
   // Wrong: what kind of mistake it was (the same kinds your stats count).
   const kind = !ok && !info.gaveUp ? mistakeKind(s, { a: info.typed, dk: info.gaveUp }) : null;
   const kindLine = kind && kind !== "other" ? h("div", { class: "kind-line" }, MISTAKE_KINDS[kind]) : null;
-  // Wrong: a link to the lesson that teaches it. You come back to this round, at the next question.
+  // Wrong: a link to the lesson that teaches it, when there's an appropriate one. You come back to this round, at the next question.
   const ln = !ok ? lessonFor(s, kind || "dk") : 0, lday = ln ? DAYS[ln - 1] : null;
   const lessonLine = ln ? h("a", { class: "lesson-link", href: "#lesson-" + ln, onclick: () => { Play.resumeAt = Play.idx + 1; hush(); } },
     h("span", {}, `Learn it: Day ${ln}`), lday ? h("span", { class: "note" }, ` · ${lday.title}`) : null, " →") : null;
@@ -2224,17 +2224,30 @@ function wordCard(s) {
   }
   return card;
 }
-/* The lesson that teaches what you just missed. Of the topics this question tests, the one that fits the kind of mistake
-   comes first (a wrong form → its tense or person, small words → the small-words lesson, Spanish → the Spanish traps),
-   and of that topic's lesson days, one this sentence is linked to (d) if there is one. 0 when there's none. */
+/* The lesson that teaches what you just missed, only when there's an appropriate one (0 otherwise):
+   - a wrong form → the lesson for its tense or person; ser and estar mixed up → Day 3; small words mixed up → the
+     small-words lesson; Spanish slipping in (or a spelling slip on a Spanish → Portuguese switch) → the Spanish trap
+     lesson, but only when the question tests that topic;
+   - didn't know it / another word: on an exercise made for a grammar point (a task, drill or re-asked sentence); in an
+     ordinary sentence only when the blank is a grammar word or part of a Spanish-trap structure. Otherwise it's most
+     likely the word itself, and there's no lesson for that.
+   Word topics (vocabulary) never get one, except false friends. Of the topic's lesson days, one this sentence is linked
+   to (d) if there is one. */
 function lessonFor(s, kind) {
   if (!TOPICS) return 0;
-  const first = { form: ["verbs", "who", "forms"], small: ["small"], spanish: ["spanish"], order: ["small", "spanish"], spelling: ["spanish"] }[kind] || [];
-  const rank = (t) => { const i = first.indexOf(t.group); return i < 0 ? 99 : i; };
-  const topics = (s.g || []).map((id) => TOPIC[id]).filter(Boolean).map((t, i) => [t, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([t]) => t);
+  const built = !!(s.t || s.gen);
+  const fits = { form: ["verbs", "who", "forms"], serestar: ["verbs"], small: ["small"], order: ["small", "spanish"], spanish: ["spanish"], spelling: ["spanish"] }[kind]
+    || (built ? ["verbs", "small", "spanish", "forms", "who"] : ["small", "spanish"]);
+  let topics = (s.g || []).map((id) => TOPIC[id]).filter((t) => t && (t.kind !== "words" || t.id === "false-friends") && fits.includes(t.group));
+  // Didn't know / another word in an ordinary sentence: only when the blank is a grammar word (no, pelo, me…) or part of a
+  // Spanish-trap structure (tô com fome, gosto de), not a word you just didn't know (sp-rules and false friends are words).
+  if ((kind === "dk" || kind === "other") && !built) topics = topics.filter((t) => t.group === "small" || /^tr-/.test(t.id));
+  if (kind === "serestar") topics = topics.filter((t) => t.id === "ser-estar");
+  if (kind === "spelling") topics = topics.filter((t) => t.id === "sp-rules");
+  topics.sort((a, b) => fits.indexOf(a.group) - fits.indexOf(b.group));
   const own = s.gen ? [] : s.d || [], real = (d) => d >= 1 && d <= 28 && ![6, 13, 20, 27].includes(d);
   for (const t of topics) { const days = (t.days || []).filter(real); if (days.length) return days.find((d) => own.includes(d)) || days[0]; }
-  return own.find(real) || 0;
+  return 0;
 }
 /* The sentence with what you had to produce in bold (both blanks, or a translation's key words); a word card shows its meaning. */
 function markedHTML(s) {
