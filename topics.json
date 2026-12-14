@@ -36,7 +36,7 @@
     { "id": "subj-present", "group": "verbs", "name": "Que + subjunctive", "days": [16], "about": "Wishes and wants: espero que você goste, tomara que dê." },
     { "id": "subj-if", "group": "verbs", "name": "If I were: se eu fosse", "days": [15], "about": "Unreal ifs: se eu tivesse dinheiro, eu viajaria." },
     { "id": "subj-future", "group": "verbs", "name": "When and if: quando eu for", "days": [17], "about": "The form Spanish lost: quando você chegar, se puder." },
-    { "id": "pers-inf", "group": "verbs", "name": "The infinitive with a person", "days": [18], "about": "para a gente irmos, antes de vocês saírem." },
+    { "id": "pers-inf", "group": "verbs", "name": "The infinitive with a person", "days": [18], "about": "antes de vocês saírem, depois de eles chegarem, para nós irmos." },
 
     { "id": "agreement", "group": "forms", "name": "Matching gender and number", "days": [11], "about": "Words that change to match: cansadas, essa, todos." },
     { "id": "plurals", "group": "forms", "name": "Tricky plurals", "days": [11], "about": "-ão → -ões, -ães, -ãos; -l → -is; -m → -ns." },

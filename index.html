@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="c6036b23b1">
+<meta name="mil-version" content="4108d52d1e">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -2057,7 +2057,11 @@ function finish(ok, info) {
   // When it comes back; the last choice sends it to the back of the line (after every sentence you haven't seen yet).
   const whenSel = h("select", { class: "chip-sel", "aria-label": "When it comes back" }, SCHED_CHOICES.map(([label, d]) => h("option", { value: String(d) }, label)),
     h("option", { value: "back" }, "Back of the line (after all the others)"));
-  const paintSched = () => { const c = S.c[s.id]; chipNot.classList.toggle("on", !!c && c[0] === 0); chipYes.classList.toggle("on", !!c && c[0] === 4); };
+  // Not mastered: start counting again, but an answer you just got right counts as the first one in a row (25%, back after
+  // the "right 1 time" wait). After a wrong answer it's 0%.
+  let notMine = false;
+  const notLevel = () => (Play.outcomes[Play.idx] ? 1 : 0);
+  const paintSched = () => { const c = S.c[s.id]; chipNot.classList.toggle("on", !!c && (c[0] === 0 || (notMine && c[0] === notLevel()))); chipYes.classList.toggle("on", !!c && c[0] === 4); };
   const setMine = (m, days, msg) => {
     setByHand(s.id, m, days);
     if (m === 4 && requeued) {                          // you know it: no need to repeat it at the end of this round
@@ -2066,8 +2070,12 @@ function finish(ok, info) {
     }
     fillMeta(); paintSched(); infoEl.textContent = msg;
   };
-  chipNot.addEventListener("click", () => { whenSel.value = ""; const d = gapFor(s.id, "wrong"); setMine(0, d, `Set to not mastered (0%). Back ${whenText(d)}.`); });
-  chipYes.addEventListener("click", () => { whenSel.value = ""; const d = gapFor(s.id, "checkup"); setMine(4, d, `Set to mastered. Back ${whenText(d)} for a check-up.`); });
+  chipNot.addEventListener("click", () => {
+    whenSel.value = ""; notMine = true;
+    const m = notLevel(), d = gapFor(s.id, m ? "right1" : "wrong");
+    setMine(m, d, m ? `Set to not mastered: 25%, since you got it right this time. Back ${whenText(d)}.` : `Set to not mastered (0%). Back ${whenText(d)}.`);
+  });
+  chipYes.addEventListener("click", () => { whenSel.value = ""; notMine = false; const d = gapFor(s.id, "checkup"); setMine(4, d, `Set to mastered. Back ${whenText(d)} for a check-up.`); });
   whenSel.addEventListener("change", () => {
     if (whenSel.value === "") return;
     if (whenSel.value === "back") { sendToBack(s.id); return; }
