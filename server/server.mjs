@@ -9,12 +9,13 @@
 //        → { ok: true, progress: <merged progress>, days: { "YYYY-MM-DD": count }, added }
 //   GET  /mil-frases/ping   → { ok: true }
 //
-// Pairing: the first phone key is accepted only while pairing is open, i.e. keys.json is empty and pairing.json says
-// { "until": <ISO time> } in the future. The first pairing closes it. To let in a new phone (a reinstall), write a new
-// pairing.json; to drop the old one, empty keys.json.
+// Approval: a phone may send only once its key is in keys.json. A key the server doesn't know is refused and remembered
+// in pending.json with its code (8 characters, shown in the app's Settings); the user reads that code to Claude, who
+// approves it with `node server/approve.mjs <CODE>`. Nothing is ever approved automatically: anyone can open the public
+// app page (crawlers do, within a minute of an update), so "first to arrive" can't be trusted.
 //
 // Data lands in DATA_DIR (default ~/code/mil-frases-data, outside the public app repo; folder 700, files 600):
-//   progress.json, answers/YYYY-MM-DD.json ({ e: [...] }), sync.log, keys.json, pairing.json
+//   progress.json, answers/YYYY-MM-DD.json ({ e: [...] }), sync.log, keys.json, pending.json
 // Everything that comes in is checked and rebuilt from known fields only, with size caps, before it is saved.
 // Run: node server/server.mjs   (PORT, HOST, DATA_DIR, ALLOW_ORIGINS can be set in the environment)
 import http from "node:http";
@@ -92,8 +93,16 @@ const entryKey = (x) => `${x.t}:${x.id}:${x.k}`;
 function mergeEntries(a, b) { const m = new Map(); for (const x of [...(a || []), ...(b || [])]) m.set(entryKey(x), x); return [...m.values()].sort((x, y) => x.t - y.t).slice(-5000); }
 
 /* ---------- who may send: a paired phone key, a fresh timestamp, a nonce never seen before, a valid signature ---------- */
-const keysFile = join(DATA_DIR, "keys.json"), pairingFile = join(DATA_DIR, "pairing.json");
+const keysFile = join(DATA_DIR, "keys.json"), pendingFile = join(DATA_DIR, "pending.json");
 const samePub = (a, b) => a && b && a.x === b.x && a.y === b.y;
+/* The phone's code: SHA-256 of "x.y", first 40 bits in Crockford base32, as XXXX-XXXX (the app works it out the same way). */
+export function phoneCode(pub) {
+  const h = crypto.createHash("sha256").update(`${pub.x}.${pub.y}`).digest();
+  const A = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; let bits = 0n;
+  for (const b of h.subarray(0, 5)) bits = (bits << 8n) | BigInt(b);
+  let out = ""; for (let i = 7; i >= 0; i--) out += A[Number((bits >> BigInt(i * 5)) & 31n)];
+  return out.slice(0, 4) + "-" + out.slice(4);
+}
 const nonces = new Map();
 function checkAuth(auth, data, who, ua) {
   if (!auth || typeof auth !== "object" || typeof data !== "string") return "bad request";
@@ -111,13 +120,13 @@ function checkAuth(auth, data, who, ua) {
   const now = Date.now(); for (const [n, t] of nonces) if (now - t > 2 * MAX_SKEW) nonces.delete(n); nonces.set(nonce, now);
   const k = readJSON(keysFile, { keys: [] });
   if (k.keys.some((x) => samePub(x.pub, pub))) return null;
-  const pairing = readJSON(pairingFile, null);
-  if (!k.keys.length && pairing && Date.parse(pairing.until) > now) {
-    k.keys.push({ pub: { kty: "EC", crv: "P-256", x: pub.x, y: pub.y }, added: new Date().toISOString(), from: who, ua: String(ua || "").slice(0, 200) });
-    writeJSON(keysFile, k); writeJSON(pairingFile, { until: null, closed: new Date().toISOString() });
-    log(`paired a phone from ${who} (${String(ua || "").slice(0, 120)}); pairing closed`);
-    return null;
-  }
+  // Not approved: remember it with its code, so it can be approved once the user reads the code out; refuse for now.
+  const code = phoneCode(pub), iso = new Date().toISOString(), p = readJSON(pendingFile, { pending: [] });
+  const had = p.pending.find((x) => x.code === code);
+  if (had) Object.assign(had, { last: iso, from: who, ua: String(ua || "").slice(0, 200), tries: (had.tries || 1) + 1 });
+  else p.pending.push({ code, pub: { kty: "EC", crv: "P-256", x: pub.x, y: pub.y }, first: iso, last: iso, from: who, ua: String(ua || "").slice(0, 200), tries: 1 });
+  p.pending = p.pending.sort((a, b) => b.last.localeCompare(a.last)).slice(0, 30);
+  writeJSON(pendingFile, p);
   return "unknown phone";
 }
 
@@ -164,7 +173,7 @@ const server = http.createServer((req, res) => {
     let outer, body;
     try { outer = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { return send(res, 400, { ok: false }); }
     const why = checkAuth(outer && outer.auth, outer && outer.data, who, req.headers["user-agent"]);
-    if (why) { logRefused(who, why); return send(res, 403, { ok: false, error: why === "unknown phone" ? "unknown phone" : "refused" }); }
+    if (why) { logRefused(who, why === "unknown phone" ? `not approved (code ${phoneCode(outer.auth.pub)})` : why); return send(res, 403, { ok: false, error: why === "unknown phone" ? "unknown phone" : "refused" }); }
     try { body = JSON.parse(outer.data); } catch { return send(res, 400, { ok: false }); }
     try {
       const progFile = join(DATA_DIR, "progress.json");
@@ -187,4 +196,4 @@ const server = http.createServer((req, res) => {
   });
 });
 server.headersTimeout = 20000; server.requestTimeout = 30000;
-server.listen(PORT, HOST, () => console.log(`Mil Frases server on ${HOST}:${PORT}, saving to ${DATA_DIR}`));
+if (!process.env.NO_LISTEN) server.listen(PORT, HOST, () => console.log(`Mil Frases server on ${HOST}:${PORT}, saving to ${DATA_DIR}`));

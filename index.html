@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="a07eececea">
+<meta name="mil-version" content="84c2488c9c">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -510,7 +510,7 @@ const allAnswers = () => Object.keys(Hist.days).sort().flatMap((d) => Hist.days[
      ENDPOINT_PUBKEY below.
    - The phone has its own ECDSA key pair, made in this browser and kept in IndexedDB. The private half is non-extractable, so it
      can't be read out, not even by this page. Every send is signed over a timestamp, a one-time nonce and the data. The computer
-     accepts only the phone it paired with, during a pairing window it opens itself. */
+     accepts only phones Claude has approved, by the 8-character code shown in Settings (phoneCode). */
 const ENDPOINT_PUBKEY = {"kty": "EC", "crv": "P-256", "x": "AX0-hlzwke8YImHfKz0OqtNDOqrZBcijb_JbfFgN3Ag", "y": "VFz08En3rr2NTLTfQOH7danpDXsCdOzj6zNW9v1rtas"};
 const ENDPOINT_SOURCES = [
   ["https://api.github.com/repos/dallasfrankel/mil-frases/contents/endpoint.json?ref=tunnel", { Accept: "application/vnd.github.raw+json" }],
@@ -544,6 +544,15 @@ function deviceKeys() {
     const j = await crypto.subtle.exportKey("jwk", kp.publicKey);
     return { kp, pub: { kty: j.kty, crv: j.crv, x: j.x, y: j.y } };
   })().catch((e) => { deviceKeysP = null; throw e; }));
+}
+/* The phone's code, the same on the computer: SHA-256 of "x.y" of the public key, first 40 bits in Crockford base32. */
+async function phoneCode() {
+  const { pub } = await deviceKeys();
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${pub.x}.${pub.y}`)));
+  const A = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; let bits = 0n;
+  for (const b of h.subarray(0, 5)) bits = (bits << 8n) | BigInt(b);
+  let out = ""; for (let i = 7; i >= 0; i--) out += A[Number((bits >> BigInt(i * 5)) & 31n)];
+  return out.slice(0, 4) + "-" + out.slice(4);
 }
 async function signedBody(data) {
   const { kp, pub } = await deviceKeys();
@@ -606,7 +615,8 @@ async function syncNow(why) {
     added = res.added || 0;
     Sync.cfg.at = Date.now(); Sync.cfg.error = null;
   } catch (e) {
-    Sync.cfg.error = e && e.status === 403 && e.why === "unknown phone" ? "The computer doesn't know this phone, so it refused the answers. Tell Claude."
+    let code = ""; try { code = await phoneCode(); } catch (err) {}
+    Sync.cfg.error = e && e.status === 403 && e.why === "unknown phone" ? `This phone isn't approved yet. Tell Claude its code: ${code}.`
       : e && e.status === 403 ? "The computer refused the answers. Check the phone's date and time are set automatically."
       : e && e.status ? "The computer answered with an error. It will try again next time."
       : "Couldn't reach Claude's computer (no internet, or the computer is off). The answers wait here and go next time.";
@@ -637,6 +647,7 @@ function fillSyncBox() {
     h("label", { for: "sync-on" }, "Send by itself", on),
     h("div", { class: "row" },
       h("button", { class: "btn small", type: "button", disabled: Sync.busy, onclick: async () => { const n = await syncNow("manual"); if (!Sync.cfg.error) toast(n ? `Sent ${n} new answer${n === 1 ? "" : "s"}.` : "Sent. The computer already had everything."); } }, "Send now")),
+    (() => { const el = h("p", { class: "note", style: "margin:0" }, "This phone's code: …"); phoneCode().then((c) => { el.textContent = "This phone's code: " + c; }).catch(() => { el.textContent = ""; }); return el; })(),
     APP_VERSION ? h("p", { class: "note", style: "margin:0" }, "App version " + APP_VERSION) : null);
 }
 
@@ -673,7 +684,7 @@ function fillPending() {
   const n = list.length;
   el.replaceChildren(h("section", { class: "card" },
     h("div", {}, h("b", {}, `${n} answer${n === 1 ? "" : "s"} waiting for the computer`),
-      h("div", { class: "note" }, `${Sync.cfg.error} Or copy them and paste them into your chat with Claude.`)),
+      h("div", { class: "note" }, /approved yet/.test(Sync.cfg.error || "") ? Sync.cfg.error : `${Sync.cfg.error} Or copy them and paste them into your chat with Claude.`)),
     h("div", { class: "row" },
       h("button", { class: "btn small primary", type: "button", onclick: () => syncNow("manual") }, "Try again"),
       h("button", { class: "btn small", type: "button", onclick: async () => { if (await copyText(claudeBundle(list))) toast(`Copied ${n} answer${n === 1 ? "" : "s"}. Paste them into your chat with Claude.`); else toast("Couldn't copy. Try again."); } }, "Copy for Claude"))));
