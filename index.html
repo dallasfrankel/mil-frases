@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="eb8a721a3d">
+<meta name="mil-version" content="5527979d15">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -207,6 +207,23 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .chip-btn, .chip-sel { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; min-height: 36px; cursor: pointer; }
 .chip-btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .chip-sel { max-width: 46%; }
+/* Your sentences: search and set any sentence by hand */
+.srch { width: 100%; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px; padding: 12px 14px; font-size: 16px; }
+.srch:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sbar { display: flex; align-items: center; gap: 10px; }
+.sbar h1 { font-size: 24px; }
+.sfilter { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.slist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.srow { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.srow.open { border-color: var(--accent); }
+.srow-head { display: grid; gap: 3px; width: 100%; text-align: left; background: none; border: 0; padding: 12px 14px; cursor: pointer; color: var(--ink); font: inherit; }
+.srow-pt { font-family: var(--font-display); font-size: 17px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.srow-en { font-size: 14px; color: var(--muted); }
+.srow-meta { display: flex; align-items: center; gap: 10px; margin-top: 3px; font-size: 13px; color: var(--muted); }
+.srow-ctl { display: grid; gap: 8px; padding: 0 14px 12px; }
+.pips.sm { gap: 4px; }
+.pips.sm i { width: 16px; height: 16px; border-width: 1.5px; }
+.pips.sm i svg { width: 10px; height: 10px; }
 .sheet .btn.big { min-height: 50px; }
 .sheet .sheet-btns { display: grid; gap: 10px; margin-top: 6px; }
 .btn.outline { background: transparent; border: 2px solid var(--accent); color: var(--accent); }
@@ -414,6 +431,12 @@ function T() {   // the current timing; also reads the short-lived days/mastered
 const whenText = (n) => (n >= 100000 ? "never" : n <= 0 ? "later today" : n === 1 ? "tomorrow" : `in ${n} days`);
 /* Set by hand from the answer screen (situation "manual"). "Never" parks the sentence far in the future and counts it as known. */
 const NEVER_DAY = 999999;
+/* Set a sentence by hand (answer screen and Your sentences): mastery 0–4 and the day it comes back. */
+function setByHand(id, m, days) {
+  const t = today(), cur = S.c[id] || [0, t, 0, 0, 0, Date.now(), t];
+  S.c[id] = [m, days === "never" ? NEVER_DAY : t + days, cur[2], cur[3], cur[4], Date.now(), t, "manual"];
+  save(); renderPill(); syncSoon();
+}
 const SCHED_CHOICES = [["Review in…", ""], ["Later today", 0], ["Tomorrow", 1], ["In 3 days", 3], ["In a week", 7], ["In 2 weeks", 14], ["In a month", 30], ["In 3 months", 90], ["In 6 months", 180], ["Never (I know it)", "never"]];
 const daysText = () => { const t = T(); return `${t.right1}, ${t.right2}, ${t.right3}, then ${t.right4} day${t.right4 === 1 ? "" : "s"}`; };
 const blank = () => ({ v: 1, c: {}, log: {}, set: Object.assign({}, DEFAULT_SET), st: 0 });
@@ -593,9 +616,11 @@ async function postSync(url, data) {
 }
 const pendingAnswers = () => allAnswers().filter((x) => x.t > (Sync.cfg.upTo || 0));
 const APP_VERSION = (document.querySelector('meta[name="mil-version"]') || {}).content || "";
+let syncTimer = null;
+function syncSoon() { if (!OFFLINE_BUILD) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => { if (Sync.busy) syncSoon(); else syncNow("edit"); }, 5000); }
 async function syncNow(why) {
   if (!OFFLINE_BUILD || Sync.busy || !Sync.cfg.on) return 0;
-  if (why !== "manual" && (!navigator.onLine || Date.now() - Sync.lastTry < 30000)) return 0;
+  if (why !== "manual" && why !== "edit" && (!navigator.onLine || Date.now() - Sync.lastTry < 30000)) return 0;
   Sync.busy = true; Sync.lastTry = Date.now(); fillSyncBox(); fillPending();
   let restored = false, added = 0;
   try {
@@ -721,7 +746,12 @@ function renderHome() {
     h("div", { class: "row", style: "justify-content:space-between" }, h("b", {}, "Install Mil Frases"),
       h("button", { class: "btn primary small", type: "button", onclick: async () => { const p = installPrompt; installPrompt = null; try { await p.prompt(); } catch (e) {} renderHome(); } }, "Install")),
     h("p", { class: "note", style: "margin:0" }, "Adds it to your home screen and keeps it working with no internet.")) : null;
-  $("#view").replaceChildren(...[todayCard, installCard, OFFLINE_BUILD ? renderPendingCard() : null, ...renderStats(), renderMixups(), renderSettings()].filter(Boolean));
+  const seenN = Object.keys(S.c).filter((id) => BYID[id]).length;
+  const browseCard = h("section", { class: "card" },
+    h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap" },
+      h("div", {}, h("b", {}, "Your sentences"), h("div", { class: "note" }, `${seenN} seen. Search them, and set any of them by hand.`)),
+      h("a", { class: "btn small", href: "#sentences" }, "Open")));
+  $("#view").replaceChildren(...[todayCard, installCard, OFFLINE_BUILD ? renderPendingCard() : null, browseCard, ...renderStats(), renderMixups(), renderSettings()].filter(Boolean));
 }
 
 function renderStats() {
@@ -1195,13 +1225,12 @@ function finish(ok, info) {
   const whenSel = h("select", { class: "chip-sel", "aria-label": "When it comes back" }, SCHED_CHOICES.map(([label, d]) => h("option", { value: String(d) }, label)));
   const paintSched = () => { const c = S.c[s.id]; chipNot.classList.toggle("on", !!c && c[0] === 0); chipYes.classList.toggle("on", !!c && c[0] === 4); };
   const setMine = (m, days, msg) => {
-    const t = today(), cur = S.c[s.id] || [0, t, 1, 0, 0, Date.now(), t];
-    S.c[s.id] = [m, days === "never" ? NEVER_DAY : t + days, cur[2], cur[3], cur[4], Date.now(), t, "manual"];
+    setByHand(s.id, m, days);
     if (m === 4 && requeued) {                          // you know it: no need to repeat it at the end of this round
       const k = Play.queue.indexOf(requeued); if (k > Play.idx) Play.queue.splice(k, 1);
       requeued = null; nextBtn.textContent = nextLabel();
     }
-    save(); fillMeta(); renderPill(); paintSched(); infoEl.textContent = msg;
+    fillMeta(); paintSched(); infoEl.textContent = msg;
   };
   chipNot.addEventListener("click", () => { whenSel.value = ""; setMine(0, T().wrong, `Set to not mastered (0%). Back ${whenText(T().wrong)}.`); });
   chipYes.addEventListener("click", () => { whenSel.value = ""; setMine(4, T().checkup, `Set to mastered. Back ${whenText(T().checkup)} for a check-up.`); });
@@ -1323,11 +1352,95 @@ document.addEventListener("keydown", (e) => {
   if (!Play.answered && answerMode() === "choice" && /^[1-4]$/.test(e.key)) { const b = document.querySelector(`.choices button[data-k="${e.key}"]`); b && b.click(); }
 });
 
+/* ---------- your sentences: search, and set any of them by hand ---------- */
+const Browse = { q: "", filter: "seen", shown: 40, open: null };
+const BROWSE_FILTERS = [["seen", "Seen"], ["due", "Due now"], ["learning", "Learning"], ["mastered", "Mastered"], ["never", "Never shown again"], ["all", "All sentences"]];
+function browseList() {
+  const t = today(), terms = bare(Browse.q).split(" ").filter(Boolean);
+  const keep = (s) => {
+    const c = S.c[s.id], f = Browse.filter;
+    if (f === "seen" && !c) return false;
+    if (f === "due" && !(c && c[1] <= t)) return false;
+    if (f === "learning" && !(c && c[0] < 4)) return false;
+    if (f === "mastered" && !(c && c[0] === 4 && c[1] < NEVER_DAY)) return false;
+    if (f === "never" && !(c && c[1] >= NEVER_DAY)) return false;
+    if (!terms.length) return true;
+    const hay = bare([s.pt, s.en, s.cloze, ...(s.alts || [])].join(" "));
+    return terms.every((w) => hay.includes(w));
+  };
+  const list = SENT.filter(keep);
+  if (Browse.filter !== "all") list.sort((a, b) => ((S.c[b.id] || [])[5] || 0) - ((S.c[a.id] || [])[5] || 0));   // last changed first
+  return list;
+}
+function pipsSmall(m) {
+  return h("span", { class: "pips sm", "aria-label": m == null ? "new" : `${m * 25}% mastered` }, [1, 2, 3, 4].map((n) => h("i", { class: m != null && m >= n ? "f" : "", html: ICON.check })));
+}
+function statusText(c) {
+  if (!c) return "New";
+  const d = c[1] - today();
+  return c[1] >= NEVER_DAY ? "Never comes back" : d <= 0 ? "Due now" : `Back ${whenText(d)}`;
+}
+function sentenceRow(s) {
+  const c = S.c[s.id], open = Browse.open === s.id;
+  const [pre, word, post] = splitSentence(s.pt, s.cloze);
+  const li = h("li", { class: "srow" + (open ? " open" : "") });
+  const head = h("button", { class: "srow-head", type: "button", "aria-expanded": String(open) },
+    h("span", { class: "srow-pt", lang: "pt-BR" }, pre, h("b", { class: "pt" }, word), post),
+    h("span", { class: "srow-en" }, s.en),
+    h("span", { class: "srow-meta" }, pipsSmall(c ? c[0] : null), h("span", {}, statusText(c)), c ? h("span", {}, `${c[3]}✓ ${c[4]}✗`) : null, h("span", { style: "margin-left:auto" }, s.level)));
+  head.addEventListener("click", () => { const was = Browse.open; Browse.open = open ? null : s.id; li.replaceWith(sentenceRow(s)); if (was && was !== s.id) { const other = document.querySelector(`[data-sid="${was}"]`); if (other) other.replaceWith(sentenceRow(BYID[was])); } });
+  li.dataset.sid = s.id;
+  li.append(head);
+  if (open) {
+    const msg = h("div", { class: "note" }, s.alts && s.alts.length ? `Also right: ${s.alts.join(", ")}.` : "");
+    const after = (text) => { const nl = sentenceRow(s); li.replaceWith(nl); const m2 = nl.querySelector(".srow-ctl .note"); if (m2) m2.textContent = text; };
+    const not = h("button", { class: "chip-btn" + (c && c[0] === 0 ? " on" : ""), type: "button" }, "↺ Not mastered");
+    const yes = h("button", { class: "chip-btn" + (c && c[0] === 4 ? " on" : ""), type: "button" }, "✓ Mastered");
+    const when = h("select", { class: "chip-sel", "aria-label": "When it comes back" }, SCHED_CHOICES.map(([label, d]) => h("option", { value: String(d) }, label)));
+    not.addEventListener("click", () => { setByHand(s.id, 0, T().wrong); after(`Set to not mastered (0%). Back ${whenText(T().wrong)}.`); });
+    yes.addEventListener("click", () => { setByHand(s.id, 4, T().checkup); after(`Set to mastered. Back ${whenText(T().checkup)} for a check-up.`); });
+    when.addEventListener("change", () => {
+      if (when.value === "") return;
+      const d = when.value === "never" ? "never" : +when.value, cur = S.c[s.id];
+      setByHand(s.id, d === "never" ? 4 : cur ? cur[0] : 0, d);
+      after(d === "never" ? "It won't come back (counted as known)." : `Next review ${whenText(d)}.`);
+    });
+    const listen = h("button", { class: "chip-btn play-only", type: "button", "aria-label": "Listen", html: ICON.speaker + " Listen", onclick: () => say(s.pt) });
+    li.append(h("div", { class: "srow-ctl" }, h("div", { class: "sched" }, not, yes, when, listen), msg));
+  }
+  return li;
+}
+function renderSentences() {
+  const input = h("input", { class: "srch", type: "search", placeholder: "Search Portuguese or English…", "aria-label": "Search sentences", autocomplete: "off", autocapitalize: "off", spellcheck: "false", enterkeyhint: "search" });
+  input.value = Browse.q;
+  const filter = h("select", { class: "chip-sel", "aria-label": "Which sentences", style: "max-width:60%" }, BROWSE_FILTERS.map(([v, label]) => h("option", { value: v }, label)));
+  filter.value = Browse.filter;
+  const count = h("span", { class: "note" });
+  const ul = h("ul", { class: "slist" });
+  const more = h("button", { class: "btn", type: "button" }, "Show more");
+  const draw = () => {
+    const list = browseList();
+    count.textContent = `${list.length} sentence${list.length === 1 ? "" : "s"}`;
+    ul.replaceChildren(...list.slice(0, Browse.shown).map(sentenceRow));
+    more.hidden = list.length <= Browse.shown;
+    if (!list.length) ul.replaceChildren(h("li", { class: "note", style: "padding:8px 2px" }, Browse.filter === "seen" && !Browse.q ? "Nothing seen yet. Play a round first." : "Nothing matches."));
+  };
+  let tmr = null;
+  input.addEventListener("input", () => { clearTimeout(tmr); tmr = setTimeout(() => { Browse.q = input.value; Browse.shown = 40; Browse.open = null; draw(); }, 150); });
+  filter.addEventListener("change", () => { Browse.filter = filter.value; Browse.shown = 40; Browse.open = null; draw(); });
+  more.addEventListener("click", () => { Browse.shown += 40; draw(); });
+  $("#view").replaceChildren(
+    h("div", { class: "sbar" }, h("a", { class: "icon-btn", href: "#home", "aria-label": "Back", html: ICON.close }), h("h1", {}, "Your sentences")),
+    input, h("div", { class: "sfilter" }, filter, count), ul, more);
+  draw();
+}
+
 /* ---------- routing ---------- */
 function route() {
   renderPill();
   if (!SENT.length) return;
   if (location.hash === "#play") startRound();
+  else if (location.hash === "#sentences") { renderSentences(); window.scrollTo(0, 0); }
   else { renderHome(); window.scrollTo(0, 0); }
 }
 window.addEventListener("hashchange", route);
