@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="6bc32135b4">
+<meta name="mil-version" content="7622a65bc9">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -165,6 +165,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .chip-btn.star.on svg { fill: var(--sun); color: var(--sun); }
 .srow-star { display: inline-flex; color: var(--sun); }
 .srow-star svg { width: 15px; height: 15px; fill: currentColor; }
+.explain .ask { display: grid; gap: 6px; justify-items: start; border-top: 1px solid var(--line); padding-top: 12px; }
 .rule-line { font-size: 12.5px; font-weight: 600; color: var(--sea); line-height: 1.35; margin-bottom: -8px; max-width: 100%; overflow-wrap: anywhere; }
 .q-meta { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 12px; color: var(--muted); }
 .chip { font-size: 11px; letter-spacing: .06em; font-weight: 700; text-transform: uppercase; border-radius: 4px; padding: 1px 6px; background: var(--accent-soft); color: var(--accent); }
@@ -515,6 +516,19 @@ const dueIds = () => { const t = today(); return Object.keys(S.c).filter((id) =>
 const todayLog = () => S.log[dayKey(today())] || [0, 0, 0];
 const newLeftToday = () => Math.max(0, S.set.perDay - todayLog()[2]);
 const unseen = () => SENT.filter((s) => !S.c[s.id]);
+/* Missed earlier today: back once more in a later round the same day (at least AGAIN_GAP after the miss), ahead of new
+   sentences, until you get it right in one of those later rounds. These rounds don't change the schedule (it still comes
+   back as planned, tomorrow after a miss). Worked out from today's answer log: the latest first-try or later-today answer
+   per sentence (near misses and end-of-round repeats don't count). */
+const AGAIN_GAP = 10 * 60 * 1000;
+function againIds() {
+  const list = Hist.days[dayKey(today())] || [], last = {};
+  for (const x of list) if (x.k === "first" || x.k === "again") last[x.id] = x;
+  const now = Date.now(), t = today();
+  return Object.keys(last).filter((id) => BYID[id] && !last[id].ok && now - last[id].t >= AGAIN_GAP && !(S.c[id] && S.c[id][1] <= t))
+    .sort((a, b) => last[a].t - last[b].t);
+}
+const toReview = () => dueIds().length + againIds().length;
 function grade(id, ok, firstSight = false) {
   const t = today(), cur = S.c[id], isNew = !cur, tm = T();
   let [m, , seen, right, wrong] = cur || [0, t, 0, 0, 0];
@@ -730,7 +744,7 @@ function claudeBundle(list) {
   const days = {}; for (const x of list) (days[dayKey(dayNum(x.t))] = days[dayKey(dayNum(x.t))] || []).push(x);
   const seen = Object.keys(S.c).filter((id) => BYID[id]).length;
   const lines = [`MIL FRASES for Claude · ${list.length} answers · mastery ${pctText(masteryPct())} · ${seen} sentences seen · ${streak()}-day streak`,
-    "time id ✓/✗ kind typed  (kind: first = first try, near = letters off, spanish, retry = end-of-round repeat; dontknow; counted = 'Count it')"];
+    "time id ✓/✗ kind typed  (kind: first = first try, near = letters off, spanish, retry = end-of-round repeat, again = a miss shown again later the same day; dontknow; counted = 'Count it')"];
   const stars = starredIds(); if (stars.length) lines.push("marked important: " + stars.join(" "));
   for (const d of Object.keys(days).sort()) {
     lines.push(d);
@@ -767,13 +781,13 @@ function fillPending() {
 
 /* ---------- top pill ---------- */
 function renderPill() {
-  const due = dueIds().length, nl = Math.min(newLeftToday(), unseen().length);
+  const due = toReview(), nl = Math.min(newLeftToday(), unseen().length);
   $("#pill").replaceChildren(h("b", {}, due), " to review · ", h("b", {}, nl), " new", OFFLINE_BUILD && !navigator.onLine ? " · offline" : "");
 }
 
 /* ---------- home ---------- */
 function renderHome() {
-  const due = dueIds().length, nl = Math.min(newLeftToday(), unseen().length), tl = todayLog();
+  const due = toReview(), nl = Math.min(newLeftToday(), unseen().length), tl = todayLog();
   const todayCard = h("section", { class: "card today" },
     h("div", { class: "eyebrow" }, "Hoje"),
     h("h1", {}, due + nl ? "Bora praticar!" : tl[0] ? "Tudo feito por hoje!" : "Nada por hoje"),
@@ -783,7 +797,7 @@ function renderHome() {
       h("div", {}, h("b", {}, tl[0]), h("span", {}, "done today"))),
     due + nl ? h("a", { class: "btn primary big", href: "#play" }, tl[0] ? "Keep going" : "Start a round of 10")
       : h("div", { class: "row" }, h("button", { class: "btn primary big", type: "button", onclick: () => { Play.extraNew = 10; location.hash = "#play"; } }, "Learn 10 more new sentences")),
-    h("p", { class: "note", style: "margin:0" }, `Get a sentence right 4 times in a row and it's mastered (a new one you get right the very first time is mastered at once). Reviews come back after ${daysText()} (half that for ★ important ones, a month at most). Misses repeat at the end of the round until you get them, then come back ${whenText(T().wrong)}. Change the timing in Settings.`));
+    h("p", { class: "note", style: "margin:0" }, `Get a sentence right 4 times in a row and it's mastered (a new one you get right the very first time is mastered at once). Reviews come back after ${daysText()} (half that for ★ important ones, a month at most). Misses repeat at the end of the round until you get them, come back once more later today (ahead of new ones), then ${whenText(T().wrong)}. Change the timing in Settings.`));
   const installCard = OFFLINE_BUILD && installPrompt ? h("section", { class: "card" },
     h("div", { class: "row", style: "justify-content:space-between" }, h("b", {}, "Install Mil Frases"),
       h("button", { class: "btn primary small", type: "button", onclick: async () => { const p = installPrompt; installPrompt = null; try { await p.prompt(); } catch (e) {} renderHome(); } }, "Install")),
@@ -1108,12 +1122,13 @@ function startRound() {
   let ids;
   if (Play.only === "star") ids = starRoundIds();
   else {
-    const reviews = dueIds();
+    const reviews = dueIds(), again = againIds();
     const fresh = unseen().slice(0, newLeftToday() + Play.extraNew).map((s) => s.id);
-    ids = [...reviews, ...fresh];
+    Play.againSet = new Set(again);
+    ids = [...reviews, ...again, ...fresh];
   }
   Play.extraNew = 0;
-  Play.queue = ids.slice(0, 10).map((id) => ({ id, retry: false }));
+  Play.queue = ids.slice(0, 10).map((id) => ({ id, retry: false, again: Play.only !== "star" && !!Play.againSet?.has(id) }));
   Play.idx = 0; Play.results = []; Play.outcomes = [];
   if (!Play.queue.length) { location.hash = "#home"; toast("Nothing left for today."); return; }
   renderQuestion();
@@ -1157,7 +1172,7 @@ function renderQuestion() {
     }));
   // Mastery as four circles (filled = right in a row); "New" or "Try again" before answering. Refreshed after the answer.
   const metaSlot = h("span", { class: "meta-slot" });
-  const fillMeta = () => { const c = S.c[id]; metaSlot.replaceChildren(!Play.answered && item.retry ? h("span", { class: "chip again" }, "Try again") : c ? h("span", { class: "pips", title: `${c[0] * 25}% mastered`, "aria-label": `${c[0] * 25}% mastered` }, [1, 2, 3, 4].map((n) => h("i", { class: c[0] >= n ? "f" : "", html: ICON.check }))) : h("span", { class: "chip new" }, "New")); };
+  const fillMeta = () => { const c = S.c[id]; metaSlot.replaceChildren(!Play.answered && item.retry ? h("span", { class: "chip again" }, "Try again") : !Play.answered && item.again ? h("span", { class: "chip again" }, "Missed earlier today") : c ? h("span", { class: "pips", title: `${c[0] * 25}% mastered`, "aria-label": `${c[0] * 25}% mastered` }, [1, 2, 3, 4].map((n) => h("i", { class: c[0] >= n ? "f" : "", html: ICON.check }))) : h("span", { class: "chip new" }, "New")); };
   fillMeta();
   const meta = h("div", { class: "q-meta" }, h("span", { class: "chip" }, s.level), metaSlot);
   // The course rule the missing word follows, small above everything (Settings can turn it off).
@@ -1275,12 +1290,13 @@ function answerChoice(o, grid) {
 function finish(ok, info) {
   Play.answered = true;
   const item = Play.queue[Play.idx], s = Play.cur, firstAttempt = !item.retry, firstSight = !info.secondTry;
+  const graded = firstAttempt && !item.again;     // a second look the same day doesn't move the schedule
   const before = { card: S.c[s.id] ? S.c[s.id].slice() : null, log: (S.log[dayKey(today())] || [0, 0, 0]).slice() };
-  const res = firstAttempt ? grade(s.id, ok, firstSight) : null;
+  const res = graded ? grade(s.id, ok, firstSight) : null;
   if (firstAttempt) Play.results.push({ id: s.id, ok, tries: 1 });
   else { const r = Play.results.find((x) => x.id === s.id); if (r) r.tries++; }
   Play.outcomes[Play.idx] = ok;
-  const rec = recordAnswer(Object.assign({ id: s.id, a: info.picked !== undefined ? info.picked : info.typed || "", ok: ok ? 1 : 0, k: firstAttempt ? "first" : "retry", m: info.picked !== undefined ? "choice" : "type" },
+  const rec = recordAnswer(Object.assign({ id: s.id, a: info.picked !== undefined ? info.picked : info.typed || "", ok: ok ? 1 : 0, k: !firstAttempt ? "retry" : item.again ? "again" : "first", m: info.picked !== undefined ? "choice" : "type" },
     info.offBy ? { off: info.offBy } : {}, info.gaveUp ? { dk: 1 } : {}));
   let requeued = null;   // reassigned when you mark it mastered by hand
   if (!ok) { requeued = { id: s.id, retry: true }; Play.queue.push(requeued); }
@@ -1296,6 +1312,7 @@ function finish(ok, info) {
   fillMeta();
   const nextInfo = (r, good) => {
     const back = (d) => whenText(d - today());
+    if (!r && item.again) { const c = S.c[s.id]; return good ? `Got it this time! It still comes back ${c ? back(c[1]) : "as planned"}.` : "Not yet. You'll try it again at the end of this round, and once more later today."; }
     if (!r) { const c = S.c[s.id]; return good ? `Got it! It still comes back ${c ? back(c[1]) : "as planned"}.` : "Not yet. You'll try it again at the end of this round."; }
     if (!good) return `Back to 0% · you'll try it again at the end of this round, and it comes back ${back(r.due)}`;
     if (r.instant) return `Right on first sight, so it's mastered. Back ${back(r.due)} for a check-up.`;
@@ -1363,11 +1380,12 @@ function finish(ok, info) {
     Play.outcomes[Play.idx] = true;
     rec.ok = 1; rec.ov = 1; persistHist(dayKey(dayNum(rec.t)));
     let r2 = null;
-    if (firstAttempt) {
+    if (graded) {
       if (before.card) S.c[s.id] = before.card; else delete S.c[s.id];
       S.log[dayKey(today())] = before.log;
-      r2 = grade(s.id, true, firstSight); Play.results[Play.results.length - 1].ok = true;
+      r2 = grade(s.id, true, firstSight);
     }
+    if (firstAttempt) Play.results[Play.results.length - 1].ok = true;
     sentence.querySelector(".filled").className = "filled ok"; sentence.querySelector(".yours")?.remove();
     sheet.className = "sheet good"; lbl.textContent = "Counted as right"; answerLine?.remove(); nearLine?.remove();
     infoEl.textContent = nextInfo(r2, true); nextBtn.textContent = nextLabel();
@@ -1378,7 +1396,10 @@ function finish(ok, info) {
   const panel = s.w || s.why || s.tip ? h("div", { class: "explain" },
     s.w ? wordCard(s) : null,
     s.why ? h("div", { class: "whyline", html: inline(s.why) }) : null,
-    s.tip ? h("div", { class: "tipline", html: (s.why ? '<span class="tiplabel">Tip</span>' : "") + inline(s.tip) }) : null) : null;
+    s.tip ? h("div", { class: "tipline", html: (s.why ? '<span class="tiplabel">Tip</span>' : "") + inline(s.tip) }) : null,
+    h("div", { class: "ask" },
+      h("button", { class: "btn outline", type: "button", onclick: () => askClaude(askClaudePrompt(s, info, !!Play.outcomes[Play.idx]), rec) }, "Ask Claude about this ↗"),
+      h("span", { class: "note" }, "Opens a chat with Claude with this sentence filled in. Reply there as much as you like."))) : null;
   let open = false;
   const explainBtn = panel ? h("button", { class: "btn outline big", type: "button", "aria-expanded": "false" }, "Explain") : null;
   const showPanel = () => {
@@ -1402,6 +1423,32 @@ function finish(ok, info) {
   renderPill();
   // Focus Next (so Enter moves on) without scrolling the page.
   setTimeout(() => nextBtn.focus({ preventScroll: true }), 30);
+}
+/* Ask Claude: a new Claude chat with this sentence, your answer and the explanation filled in, to reply to as long as you like.
+   The text is also copied, in case the Claude app opens without it. */
+function askClaudePrompt(s, info, ok) {
+  const plain = (t) => String(t || "").replace(/\*\*|\*|__/g, "");
+  const yours = info.picked !== undefined ? info.picked : info.typed;
+  return [
+    "I'm learning Brazilian Portuguese: English is my first language and I speak Spanish by ear. I want casual, everyday Brazilian Portuguese.",
+    "In my sentence app I just did this fill-in-the-blank:",
+    "",
+    `Portuguese: ${s.pt}`,
+    `English: ${s.en}`,
+    `Missing word: ${s.cloze}${s.alts && s.alts.length ? ` (also accepted: ${s.alts.join(", ")})` : ""}`,
+    ok ? `I got it right${yours && norm(yours) !== norm(s.cloze) ? ` with "${yours}"` : ""}.` : info.gaveUp ? "I didn't know it." : `I answered "${yours}", which was wrong.`,
+    s.w ? `Word: ${s.w.root} (${s.w.pos}), ${plain(s.w.form)}` : null,
+    s.why ? `The app's explanation: ${plain(s.why)}` : null,
+    s.tip ? `Tip: ${plain(s.tip)}` : null,
+    s.sp ? `Spanish → Portuguese rule: ${ruleText(s, true)}` : null,
+    "",
+    "Explain this more: why this word and this form here, and give me a few more everyday examples. Keep it short and casual. I'll ask follow-up questions.",
+  ].filter((x) => x !== null).join("\n");
+}
+function askClaude(prompt, rec) {
+  try { navigator.clipboard.writeText(prompt).catch(() => {}); } catch (e) {}
+  window.open("https://claude.ai/new?q=" + encodeURIComponent(prompt), "_blank", "noopener");
+  if (rec) { rec.q = 1; persistHist(dayKey(dayNum(rec.t))); syncSoon(); }   // so Claude can see which sentences you asked about
 }
 /* Word card: the answer, its root, what kind of word and which form; for verbs, that tense in all four persons. */
 const PERSONS = ["eu", "você / ele / ela / a gente", "nós", "vocês / eles / elas"];
@@ -1427,7 +1474,7 @@ function renderSummary() {
   playSfx("round");
   if (OFFLINE_BUILD) syncNow("round");
   const right = Play.results.filter((r) => r.ok).length;
-  const due = dueIds().length, nl = Math.min(newLeftToday(), unseen().length), starMode = Play.only === "star";
+  const due = toReview(), nl = Math.min(newLeftToday(), unseen().length), starMode = Play.only === "star";
   $("#view").replaceChildren(
     h("section", { class: "card today" }, h("div", { class: "eyebrow" }, starMode ? "Important sentences · round done" : "Round done"),
       h("h1", {}, right === Play.results.length ? "Perfeito!" : right >= Play.results.length * 0.7 ? "Muito bem!" : "Bora de novo!"),

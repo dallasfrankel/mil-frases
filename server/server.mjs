@@ -70,13 +70,14 @@ function cleanProgress(p) {
   }
   return out;
 }
-const KINDS = new Set(["first", "near", "spanish", "retry"]);
+const KINDS = new Set(["first", "near", "spanish", "retry", "again"]);   // again = a miss shown again later the same day
 function cleanEntry(x) {
   if (!x || typeof x !== "object" || num(x.t, 1e12, 1e14) === null || !isId(x.id) || !KINDS.has(x.k)) return null;
   const e = { t: x.t, id: x.id, a: typeof x.a === "string" ? x.a.slice(0, 80) : "", ok: x.ok ? 1 : 0, k: x.k, m: x.m === "choice" ? "choice" : "type" };
   if (num(x.off, 1, 10) !== null) e.off = x.off;
   if (x.dk) e.dk = 1;
   if (x.ov) e.ov = 1;
+  if (x.q) e.q = 1;                               // asked Claude about this sentence
   return e;
 }
 
