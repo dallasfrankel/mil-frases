@@ -6,7 +6,8 @@ import { createHash } from "node:crypto";
 const page = readFileSync("src/page.html", "utf8");
 const data = readFileSync("sentences.json", "utf8");
 const course = readFileSync("course.json", "utf8");
-const version = createHash("sha1").update(page).update(data).update(course).digest("hex").slice(0, 10);
+const topics = readFileSync("topics.json", "utf8");
+const version = createHash("sha1").update(page).update(data).update(course).update(topics).digest("hex").slice(0, 10);
 const head = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
@@ -36,7 +37,7 @@ writeFileSync("manifest.webmanifest", JSON.stringify({
 }, null, 2));
 writeFileSync("sw.js", `// Mil Frases offline cache, version ${version}
 const CACHE = "mil-frases-${version}";
-const CORE = ["./", "./index.html", "./sentences.json", "./course.json", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
+const CORE = ["./", "./index.html", "./sentences.json", "./course.json", "./topics.json", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("mil-frases-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -62,6 +63,8 @@ Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Insta
 
 - **App:** \`index.html\` (one file), cached by \`sw.js\` for offline use. Built from \`src/page.html\` by \`node src/build.mjs\`.
 - **Lessons:** \`course.json\`: the 28-day course (Bora Falar Português), weeks → days → blocks, vocab, exercises, speak, chat. \`d\` on a sentence links it to lesson days (\`node src/add-lessons.mjs\`); new sentences for thin lessons are in \`src/new-sentences.json\` (\`node src/add-sentences.mjs\`).
+- **Topics:** \`topics.json\`: families of topics (words, who's doing it, verbs and tenses, word forms, small words, Spanish traps, how people talk). \`g\` on a sentence = the topics its blank tests (\`node src/add-topics.mjs\`). The app also makes a word card per verb and person drills from the sentences' word cards. \`node src/topic-report.mjs\` prints the per-topic scores from the answers on Claude's computer, for the plan (\`plan.json\` there).
+- **New task types:** \`src/new-tasks.json\`: \`t\` = \`tf\` (make a change), \`two\` (two blanks), \`tr\` (translate the whole sentence, from English or Spanish). Added with \`node src/add-sentences.mjs\`, then add-rules, add-lessons, add-topics.
 - **Sentences:** \`sentences.json\`: an array of \`{ id, pt, en, cloze, alts?, opts, level, why, w, tip?, sp? }\`. \`sp\` = the course's Spanish → Portuguese rules the missing word follows (\`node src/add-rules.mjs\` adds them).
   \`cloze\` is the missing word, \`alts\` other accepted answers, \`why\` the explanation,
   \`w\` the word card (\`root, meaning, pos, form\`, and for verbs \`tense\` and \`forms\` for eu / você-ele / nós / vocês-eles).

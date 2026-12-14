@@ -6,7 +6,7 @@
 //        pub  = the phone's ECDSA P-256 public key (JWK); its private half never leaves the phone's browser.
 //        sig  = ECDSA-SHA256 over `${ts}\n${nonce}\n${data}` (raw r||s, base64url). ts within ±10 minutes and a nonce
 //               used once stop replays. Only a paired key may send.
-//        → { ok: true, progress: <merged progress>, days: { "YYYY-MM-DD": count }, added }
+//        → { ok: true, progress: <merged progress>, days: { "YYYY-MM-DD": count }, added, plan?: <DATA_DIR/plan.json, cleaned> }
 //   GET  /mil-frases/ping   → { ok: true }
 //
 // Approval: a phone may send only once its key is in keys.json. A key the server doesn't know is refused and remembered
@@ -39,7 +39,9 @@ const log = (line) => appendFileSync(join(DATA_DIR, "sync.log"), `${new Date().t
 
 /* ---------- checking what comes in: rebuild from known fields, drop anything else ---------- */
 const isDay = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
-const isId = (id) => typeof id === "string" && /^f\d{3,6}$/.test(id);
+// f1234 = a sentence. Made by the app from the sentences: w.comer = a verb's word card, c.comer.pres.2 = a drill,
+// b.f1234.5 = sentence f1234 asked again with the blank on its 5th word (b.f1234.q: on "o que").
+const isId = (id) => typeof id === "string" && /^(f\d{3,6}|w\.\p{Ll}{2,24}|c\.\p{Ll}{2,24}\.(pres|pret|impf|cond|psub|isub|fsub|pinf|ger)\.[0-5]|b\.f\d{3,6}\.(\d{1,2}|q))$/u.test(id);
 const num = (x, lo, hi) => (typeof x === "number" && Number.isFinite(x) && x >= lo && x <= hi ? x : null);
 const SITUATIONS = new Set(["newRight", "newWrong", "right1", "right2", "right3", "right4", "wrong", "checkup", "wrongMastered", "manual"]);
 function cleanProgress(p) {
@@ -85,11 +87,12 @@ function cleanProgress(p) {
 const KINDS = new Set(["first", "near", "spanish", "retry", "again"]);   // again = a miss shown again later the same day
 function cleanEntry(x) {
   if (!x || typeof x !== "object" || num(x.t, 1e12, 1e14) === null || !isId(x.id) || !KINDS.has(x.k)) return null;
-  const e = { t: x.t, id: x.id, a: typeof x.a === "string" ? x.a.slice(0, 80) : "", ok: x.ok ? 1 : 0, k: x.k, m: x.m === "choice" ? "choice" : "type" };
+  const e = { t: x.t, id: x.id, a: typeof x.a === "string" ? x.a.slice(0, 300) : "", ok: x.ok ? 1 : 0, k: x.k, m: x.m === "choice" ? "choice" : "type" };   // 300: whole translated sentences
   if (num(x.off, 1, 10) !== null) e.off = x.off;
   if (x.dk) e.dk = 1;
   if (x.ov) e.ov = 1;
   if (x.q) e.q = 1;                               // asked Claude about this sentence
+  if (x.fs === 0 || x.fs === 1) e.fs = x.fs;      // first sight: never shown before in any form (how concepts are judged)
   return e;
 }
 
@@ -110,6 +113,22 @@ function mergeProgress(a, b) {
 }
 const entryKey = (x) => `${x.t}:${x.id}:${x.k}`;
 function mergeEntries(a, b) { const m = new Map(); for (const x of [...(a || []), ...(b || [])]) m.set(entryKey(x), x); return [...m.values()].sort((x, y) => x.t - y.t).slice(-5000); }
+
+/* The learning plan Claude writes (DATA_DIR/plan.json, by hand or with src/topic-report.mjs alongside). It goes back to the
+   phone with every sync, rebuilt from known fields only. */
+function plan() {
+  const p = readJSON(join(DATA_DIR, "plan.json"), null);
+  if (!p || typeof p !== "object") return null;
+  const str = (x, n) => (typeof x === "string" ? x.slice(0, n) : undefined);
+  const topic = (x) => typeof x === "string" && /^[a-z-]{2,30}$/.test(x);
+  return {
+    v: 1, at: str(p.at, 40), next: typeof p.next === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.next) ? p.next : undefined,
+    title: str(p.title, 120), note: str(p.note, 2000),
+    focus: Array.isArray(p.focus) ? p.focus.filter(topic).slice(0, 6) : [],
+    focusShare: num(p.focusShare, 0.1, 0.6) || undefined,
+    steps: Array.isArray(p.steps) ? p.steps.slice(0, 8).map((x) => ({ text: str(x && x.text, 200) || "", lesson: num(x && x.lesson, 1, 28) || undefined, topic: x && topic(x.topic) ? x.topic : undefined })) : [],
+  };
+}
 
 /* ---------- who may send: a paired phone key, a fresh timestamp, a nonce never seen before, a valid signature ---------- */
 const keysFile = join(DATA_DIR, "keys.json"), pendingFile = join(DATA_DIR, "pending.json");
@@ -210,7 +229,7 @@ const server = http.createServer((req, res) => {
         days[d] = all.length;
       }
       log(`${who} cards=${Object.keys(merged.c).length} important=${Object.values(merged.star).filter((x) => x[0]).length} back=${Object.values(merged.back).filter((x) => x[0]).length} lessons=${Object.values(merged.ld).filter((x) => x[0]).length} days=${Object.keys(days).join(",") || "-"} new_answers=${added}`);
-      send(res, 200, { ok: true, progress: merged, days, added });
+      send(res, 200, Object.assign({ ok: true, progress: merged, days, added }, plan() ? { plan: plan() } : {}));
     } catch (e) { log("error " + e.message); send(res, 500, { ok: false }); }
   });
 });

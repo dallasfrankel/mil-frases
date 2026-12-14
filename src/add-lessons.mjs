@@ -9,6 +9,7 @@
 //   - the sentence uses the day's topic words (food, getting around, slang, fillers, nights out, swearing…).
 // Checkpoint days (6, 13, 20, 27) aren't stored: the app uses the days of their week.
 import { readFileSync, writeFileSync } from "node:fs";
+import { FOOD, AROUND, TEXTING, OPINION, REGIONAL, SLANG, FILLERS, NIGHTS, SWEAR, ROLEPLAY, GREETINGS, WEEKDAYS, POSSESSIVE, OBJECT_PRON, FALSE_FRIENDS } from "./word-lists.mjs";
 
 const root = new URL("../", import.meta.url);
 const S = JSON.parse(readFileSync(new URL("sentences.json", root), "utf8"));
@@ -36,21 +37,6 @@ for (const d of DAYS) {
 // Words too common to mean "this lesson" on their own.
 const TOO_COMMON = new Set(["ir", "ter", "ver", "vir", "já", "aí", "então", "quando", "depois", "sempre", "agora", "também", "logo", "ainda", "pronto", "enquanto", "e aí", "beleza", "o fim de semana", "fim de semana", "amanhã"]);
 
-const FOOD = ["café", "cafezinho", "almoço", "almoçar", "jantar", "janta", "padaria", "lanchonete", "prato", "salgado", "feijão", "frango", "suco", "gorjeta", "garçom", "leite", "cerveja", "pão", "queijo", "ovo", "ovos", "manteiga", "açúcar", "bolo", "sorvete", "sobremesa", "cardápio", "petisco", "melancia", "alho", "molho", "carne", "arroz", "salada", "coxinha", "açaí", "comida", "restaurante", "delícia", "gostoso", "gostosa", "pastel", "chope", "malpassada", "fruta", "mercado", "supermercado", "feira"];
-const AROUND = ["perto", "longe", "direita", "esquerda", "reto", "esquina", "ônibus", "metrô", "rodoviária", "uber", "táxi", "trem", "avião", "voo", "estação", "aeroporto", "passagem", "motorista", "trânsito", "carro", "bicicleta", "ponto de ônibus", "puxe", "empurre", "assistir", "brincar", "chato", "chata", "parada", "embarque"];
-const TEXTING = ["kkk", "kkkk", "rs", "vc", "tb", "tbm", "pq", "blz", "vlw", "tmj", "sdds", "mds", "zap", "áudio", "sumido", "sumida", "mensagem", "visualizou", "printar", "story"];
-const OPINION = ["acho que", "acho", "acha", "achei", "sei lá", "a fim de", "que pena", "que saco", "saudade", "saudades", "falta de", "por gentileza", "gostaria", "poderia", "estranhar", "estranho", "vergonha", "curtir", "curti", "curtiu", "adoro", "odeio", "odiava", "depende"];
-const REGIONAL = ["uai", "bah", "oxe", "oxente", "vixe", "mermão", "caraca", "maneiro", "maneira", "partiu", "arretado", "piá", "mainha", "painho", "topar", "topa", "guri", "guria", "tchê", "sotaque", "gíria"];
-const SLANG = ["cara", "mano", "véi", "de boa", "fechou", "massa", "da hora", "valeu", "falou!", "falou,", "grana", "trampo", "trampando", "rolê", "treta", "bagulho", "zoar", "zoando", "zoou", "foi mal", "mó", "sacou", "galera", "mina", "bombando", "furada", "vazar", "bora", "tá ligado", "firmeza", "parça", "trouxa", "vaquinha", "rolando"];
-const FILLERS = ["né", "tipo", ", sabe", "sabe?", "enfim", "pois é", "putz", "eita", "vixe", "sério", "jura", "mentira", "que isso", "imagina", "fala sério", "peraí", "será que", "nossa!", "nossa,"];
-const NIGHTS = ["ficar com", "ficante", "namorar", "namorando", "namorado", "namorada", "noivo", "noiva", "dar em cima", "paquerar", "paquerando", "levar um fora", "levou um fora", "levei um fora", "balada", "boteco", "chope", "saideira", "ressaca", "crush", "encontro", "festa", "bar", "beber", "drinque", "solteiro", "solteira"];
-const SWEAR = ["putz", "pô", "droga", "merda", "porra", "caralho", "pqp", "foda", "puto", "puta", "caramba", "encher o saco", "saco", "ferrar", "babaca", "otário", "bunda", "trouxa", "vacilão", "vacilou"];
-const ROLEPLAY = ["moço", "moça", "cardápio", "engano", "trocar", "rachar", "racharam", "rachamos", "pix", "trabalha com", "emprego", "entrevista", "currículo", "chefe", "alô", "celular", "perdi", "roubaram", "farmácia", "médico", "médica", "remédio", "consulta", "aluguel", "fiador", "contrato", "você já foi", "faz quanto tempo", "como se diz", "mais devagar", "reserva", "hotel", "recepção", "check-in"];
-const GREETINGS = ["oi", "olá", "e aí", "tudo bem", "tudo bom", "bom dia", "boa tarde", "boa noite", "tchau", "até logo", "até amanhã", "obrigado", "obrigada", "de nada", "por favor", "prazer", "desculpa", "com licença"];
-const WEEKDAYS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira"];
-const POSSESSIVE = ["dele", "dela", "deles", "delas", "meu", "minha", "meus", "minhas", "seu", "sua", "seus", "suas", "nosso", "nossa", "nossos", "nossas"];
-const OBJECT_PRON = ["me", "te", "se", "lhe", "nos", "mim", "comigo", "contigo"];
-const FALSE_FRIENDS = ["esquisito", "esquisita", "polvo", "borracha", "borrachas", "apelido", "sobrenome", "oficina", "escritório", "embaraçado", "embaraçada", "grávida", "propina", "gorjeta", "sobremesa"];
 
 function daysFor(s) {
   const d = new Set(s.dx || []);              // the days a sentence was written for

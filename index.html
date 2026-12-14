@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="5d6a44ab39">
+<meta name="mil-version" content="c6036b23b1">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -155,8 +155,6 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .seg button { border: none; background: none; padding: 5px 11px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
 .seg button.on { background: var(--accent); color: var(--accent-ink); }
 .stage { display: grid; gap: 16px; justify-items: center; text-align: center; padding-block: 14px 2px; min-width: 0; }
-.later-btn { color: var(--muted); }
-.later-btn svg { width: 19px; height: 19px; }
 .mute-btn svg { width: 19px; height: 19px; }
 .mute-btn.off { color: var(--muted); }
 .star-btn { color: var(--muted); }
@@ -335,6 +333,77 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .lfinish h2 { font-size: 21px; }
 .no-audio-only { display: none; }
 .audio-off .no-audio-only { display: block; }
+/* New kinds of task: a change to make (tf), two blanks (two), a whole sentence (tr), a verb's word card (wd), a person drill (cj) */
+.task-ask { font-size: 12px; letter-spacing: .07em; text-transform: uppercase; font-weight: 700; color: var(--sea); }
+.tf-box, .wd-box { display: grid; gap: 6px; justify-items: center; }
+.tf-from { font-family: var(--font-display); font-size: 20px; font-weight: 600; color: var(--muted); overflow-wrap: anywhere; }
+.tf-arrow { color: var(--sun); font-weight: 800; line-height: 1; }
+.slot { display: inline-flex; flex-direction: column; align-items: center; vertical-align: top; max-width: 100%; }
+.slot-hint { font-family: var(--font-body); font-size: 12px; font-weight: 600; color: var(--sea); line-height: 1.3; margin-top: 2px; }
+.sentence.prompt { color: var(--ink); font-size: 24px; }
+.sentence.prompt[lang="es"] { color: var(--sea); }
+.tr-box { width: 100%; display: grid; gap: 8px; text-align: left; }
+.tr-inp { width: 100%; font: 600 20px/1.4 var(--font-display); color: var(--accent); background: var(--sun-soft); border: none; border-bottom: 3px solid var(--sun); border-radius: 8px 8px 0 0; padding: 8px 10px; resize: vertical; min-height: 64px; }
+.tr-inp:focus { outline: none; border-bottom-color: var(--accent); }
+.filled-line { border-radius: 10px; padding: 8px 10px; }
+.filled-line.ok { background: var(--good-soft); }
+.filled-line.no { background: var(--bad-soft); }
+.tr-ans { font-size: 22px; text-align: left; }
+.tr-ans .focus { color: var(--accent); }
+.filled-line.no .tr-ans .focus { color: var(--bad); }
+.tr-yours { font-size: 16px; overflow-wrap: anywhere; }
+.tr-yours .x { text-decoration: line-through; color: var(--bad); font-weight: 600; }
+.kind-line { font-size: 13px; font-weight: 700; color: var(--bad); }
+
+/* Topics: how close each thing you're learning is to mastered. State colour always comes with its name. */
+.tmeter i { background: var(--accent); }
+.tmeter.weak i { background: var(--bad); }
+.tmeter.mid i { background: var(--sun); }
+.tmeter.strong i { background: var(--good); }
+.tmeter.new i { background: var(--sea); }
+.tstate { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 2px 8px; white-space: nowrap; background: var(--mu); color: var(--muted); }
+.tstate.weak { background: var(--bad-soft); color: var(--bad); }
+.tstate.mid { background: var(--sun-soft); color: var(--ink); }
+.tstate.strong { background: var(--good-soft); color: var(--good); }
+.tstate.new { background: color-mix(in srgb, var(--sea) 14%, var(--card)); color: var(--sea); }
+.tcounts { display: flex; gap: 6px; flex-wrap: wrap; }
+.fams { display: grid; gap: 4px; }
+.famrow { display: grid; grid-template-columns: minmax(0, 1fr) 32% 92px; gap: 10px; align-items: center; color: var(--ink); text-decoration: none; padding: 7px 2px; border-top: 1px solid var(--line); font-size: 14px; }
+.famrow .fname { font-weight: 600; min-width: 0; }
+.famrow .fcount { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.trows, .trows-s { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.trow-s { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.tname { display: grid; min-width: 0; }
+.tname b { font-size: 15px; line-height: 1.3; }
+.tfam { display: grid; gap: 8px; }
+.trow { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.trow.weak { border-left: 4px solid var(--bad); }
+.trow.strong { border-left: 4px solid var(--good); }
+.trow summary { list-style: none; cursor: pointer; padding: 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; }
+.trow summary::-webkit-details-marker { display: none; }
+.trow summary .tmeter { grid-column: 1 / -1; height: 6px; }
+.trow .tbody { padding: 0 12px 12px; display: grid; gap: 10px; }
+.kchip { text-transform: none; letter-spacing: 0; font-size: 12px; background: var(--bad-soft); color: var(--bad); }
+.kinds { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.kinds li { display: grid; gap: 4px; }
+.krow { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600; }
+.krow b { font-variant-numeric: tabular-nums; }
+
+/* The plan Claude writes */
+.card.plan { border: 2px solid var(--accent); }
+.plan-note p { margin: 0 0 6px; }
+.plan-note p:last-child { margin-bottom: 0; }
+.plan-focus { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.tchip { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 5px 11px; font-size: 13px; font-weight: 600; cursor: pointer; min-height: 32px; }
+.tchip.weak { border-color: var(--bad); }
+.tchip.strong { border-color: var(--good); }
+.plan-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.plan-steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 15px; }
+.plan-steps li.done .ptxt { color: var(--muted); text-decoration: line-through; }
+.pcheck { width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--line); display: grid; place-items: center; color: var(--accent-ink); }
+.plan-steps li.done .pcheck { background: var(--accent); border-color: var(--accent); }
+.pcheck svg { width: 14px; height: 14px; }
+
 /* Your sentences: search and set any sentence by hand */
 .srch { width: 100%; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px; padding: 12px 14px; font-size: 16px; }
 .srch:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -618,7 +687,11 @@ const backQueue = () => Object.keys(S.back || {}).filter((id) => BYID[id] && S.b
 function setBack(id, on) { if (!S.back) S.back = {}; S.back[id] = [on ? 1 : 0, Date.now()]; save(); renderPill(); syncSoon(); }
 /* What new sentences come from: those pinned by the lessons you finished (latest first), the others you haven't seen, in
    order, then the ones sent to the back. */
-const newPool = () => { const pinned = pinnedNew(), have = new Set(pinned.map((s) => s.id)); return [...pinned, ...unseen().filter((s) => !have.has(s.id)), ...backQueue().map((id) => BYID[id])]; };
+const newPool = () => {
+  const pinned = pinnedNew(), have = new Set(pinned.map((s) => s.id));
+  // The rest in order, with your focus topics (the plan's, and any you're struggling with) mixed in: see mixFocus.
+  return [...pinned, ...mixFocus(unseen().filter((s) => !have.has(s.id)), focusTopics()), ...backQueue().map((id) => BYID[id])];
+};
 /* A star toggle; keeps the keyboard up when tapped during a question (no focus change). */
 function starButton(id, cls, after) {
   const b = h("button", { class: cls, type: "button", html: ICON.star });
@@ -698,7 +771,8 @@ function grade(id, ok, firstSight = false) {
   save();
   return { m, due, isNew, instant: sit === "newRight", sit };
 }
-const masteryPct = () => { if (!SENT.length) return 0; let sum = 0; for (const id in S.c) if (BYID[id]) sum += S.c[id][0]; return (sum / (4 * SENT.length)) * 100; };
+const isSent = (id) => !!(BYID[id] && !BYID[id].gen);      // a sentence (word cards and person drills are extra practice)
+const masteryPct = () => { if (!SENT.length) return 0; let sum = 0; for (const id in S.c) if (isSent(id)) sum += S.c[id][0]; return (sum / (4 * SENT.length)) * 100; };
 const pctText = (p) => (p > 0 && p < 10 ? p.toFixed(1) : Math.round(p)) + "%";
 function streak() {
   let n = 0, d = today();
@@ -847,6 +921,7 @@ async function syncNow(why) {
     if (!r) throw new Error("unreachable");
     if (!r.ok) { let why = ""; try { why = (await r.json()).error || ""; } catch (e) {} throw Object.assign(new Error("server " + r.status), { status: r.status, why }); }
     const res = await r.json();
+    if (res.plan && setPlan(res.plan)) restored = true;                 // a new plan from Claude: show it
     if (res.progress && res.progress.c) {
       const before = JSON.stringify(S);
       S = merge(res.progress, S);
@@ -957,7 +1032,7 @@ function renderHome() {
     h("div", { class: "row", style: "justify-content:space-between" }, h("b", {}, "Install Mil Frases"),
       h("button", { class: "btn primary small", type: "button", onclick: async () => { const p = installPrompt; installPrompt = null; try { await p.prompt(); } catch (e) {} renderHome(); } }, "Install")),
     h("p", { class: "note", style: "margin:0" }, "Adds it to your home screen and keeps it working with no internet.")) : null;
-  const seenN = Object.keys(S.c).filter((id) => BYID[id]).length;
+  const seenN = Object.keys(S.c).filter(isSent).length;
   const ln = nextLesson(), ld = COURSE && DAYS[ln - 1], pinN = pinnedNew().length;
   const lessonCard = h("section", { class: "card" },
     h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap" },
@@ -974,7 +1049,8 @@ function renderHome() {
       h("div", {}, h("b", { class: "row", style: "gap:6px;flex-wrap:nowrap" }, h("span", { class: "srow-star", html: ICON.star }), starN ? `${starN} marked important` : "Important sentences"),
         h("div", { class: "note" }, starN ? "They come back twice as often. Practice them any time, due or not." : "Tap the star at the top while you play to mark a sentence important. Important ones come back twice as often.")),
       starN ? h("button", { class: "btn small primary", type: "button", onclick: () => { Play.only = "star"; location.hash = "#play"; } }, "Practice") : null));
-  $("#view").replaceChildren(...[todayCard, installCard, OFFLINE_BUILD ? renderPendingCard() : null, lessonCard, browseCard, ...renderStats(), renderMixups(), renderSettings()].filter(Boolean));
+  // Topics lead the stats: how close you are to mastering each thing you're learning. Sentence counts come after.
+  $("#view").replaceChildren(...[todayCard, installCard, OFFLINE_BUILD ? renderPendingCard() : null, renderPlanCard(), renderTopicsCard(), lessonCard, browseCard, ...renderStats(), renderMistakesCard(), renderMixups(), renderSettings()].filter(Boolean));
 }
 
 function renderStats() {
@@ -988,7 +1064,7 @@ function renderStats() {
 
   /* mastery */
   const cnt = [0, 0, 0, 0, 0]; let seen = 0;
-  for (const id in S.c) if (BYID[id]) { cnt[S.c[id][0]]++; seen++; }
+  for (const id in S.c) if (isSent(id)) { cnt[S.c[id][0]]++; seen++; }
   const total = SENT.length, unseenN = total - seen, pct = masteryPct();
   const R = 48, C = 2 * Math.PI * R;
   const ring = h("div", { class: "ring", role: "img", "aria-label": `Mastery ${pctText(pct)} of all ${total} sentences` });
@@ -1002,7 +1078,7 @@ function renderStats() {
   const legend = h("div", { class: "legend" }, segs.map(([l, n, c]) => h("span", {}, h("i", { style: `background:var(${c})` }), l, h("b", {}, n))));
   const masteryCard = h("section", { class: "card" },
     h("div", { class: "mastery" }, ring, h("div", { style: "display:grid;gap:4px;min-width:0" },
-      h("h2", {}, "Mastery"),
+      h("h2", {}, "Sentences"),
       h("div", { class: "note" }, `${cnt[4]} of ${total} sentences fully mastered · ${seen} seen so far`),
       h("div", { class: "note" }, "4 right in a row = 100% (each adds 25%). Right on first sight = 100% at once. A miss sends it back to 0%."))),
     stack, legend);
@@ -1055,7 +1131,7 @@ function renderStats() {
   const levelCard = h("section", { class: "card" }, h("h2", { style: "font-size:20px" }, `Your way through all ${SENT.length}`),
     ...["A1", "A2", "B1"].filter((k) => lv[k]).map((k) => h("div", { class: "lvl" }, h("b", {}, k), h("div", { style: "display:grid;gap:3px" }, h("span", {}, names[k]), h("div", { class: "meter" }, h("i", { style: `width:${(lv[k][0] / lv[k][1]) * 100}%` }))), h("span", {}, `${lv[k][0]}/${lv[k][1]}`))),
     h("p", { class: "note", style: "margin:0" }, "New sentences go from short beginner ones to natural B1 Portuguese, with everyday and slangy sentences mixed in at every level."));
-  return [tiles, masteryCard, weekCard, levelCard];
+  return [tiles, weekCard, masteryCard, levelCard];
 }
 
 function renderMixups() {
@@ -1063,7 +1139,7 @@ function renderMixups() {
   const pairs = new Map();
   for (const e of all) {
     if (e.ok || !e.a) continue;
-    const s = BYID[e.id]; if (!s) continue;
+    const s = BYID[e.id]; if (!s || s.t === "two" || s.t === "tr") continue;       // one word against one word only
     const want = s.cloze.toLowerCase(), got = String(e.a).toLowerCase().trim();
     if (bare(want) === bare(got)) continue;
     const key = want + "\u0000" + got, p = pairs.get(key) || { want, got, n: 0, near: 0, es: 0 };
@@ -1285,10 +1361,15 @@ function startRound() {
   let ids;
   if (Play.only === "star") ids = starRoundIds();
   else if (/^lesson:\d+$/.test(Play.only || "")) ids = lessonRoundIds(+Play.only.slice(7));
+  else if (/^topic:/.test(Play.only || "")) ids = topicRoundIds(Play.only.slice(6));
+  else if (Play.only === "plan") ids = planRoundIds();
   else {
     // Due reviews first. Misses from earlier today take at most half of what's left, mixed in with new sentences that fill
     // the rest (past the daily number of new ones if needed, so a round is never all repeats while new ones remain).
-    const reviews = dueIds().slice(0, 10), again = againIds(), left = 10 - reviews.length, pool = newPool();
+    // Two places go to extra practice (practicePool: a new question from a focus concept, a person drill), and a new verb
+    // gets its word card just before its first sentence.
+    const reviews = dueIds().slice(0, 10), again = againIds(), pool = newPool();
+    const drills = practicePool(10 - reviews.length >= 5 ? 2 : 10 - reviews.length >= 3 ? 1 : 0), left = 10 - reviews.length - drills.length;
     let nAgain = 0, nNew = Math.min(newLeftToday() + Play.extraNew, left, pool.length);
     if (again.length) {
       nAgain = Math.min(again.length, Math.floor(left / 2));
@@ -1297,11 +1378,15 @@ function startRound() {
     }
     const fresh = pool.slice(0, nNew).map((s) => s.id), rep = again.slice(0, nAgain), mixed = [];
     for (let i = 0; i < Math.max(fresh.length, rep.length); i++) { if (fresh[i]) mixed.push(fresh[i]); if (rep[i]) mixed.push(rep[i]); }
+    if (fresh.length || rep.length) drills.forEach((d, k) => mixed.splice(Math.round(((k + 1) * mixed.length) / (drills.length + 1)) + k, 0, d));
+    else mixed.push(...drills);
     Play.againSet = new Set(rep);
-    ids = [...reviews, ...mixed];
+    ids = withWordCards([...reviews, ...mixed]);
   }
   Play.extraNew = 0; Play.done = false;
-  Play.queue = ids.slice(0, 10).map((id) => ({ id, retry: false, again: !Play.only && !!Play.againSet?.has(id) }));
+  // A round is 10, plus any word cards that came in before new verbs.
+  const cards = Play.only ? 0 : ids.filter((id) => BYID[id] && BYID[id].t === "wd" && !S.c[id]).length;
+  Play.queue = ids.slice(0, 10 + cards).map((id) => ({ id, retry: false, again: !Play.only && !!Play.againSet?.has(id) }));
   Play.idx = 0; Play.results = []; Play.outcomes = [];
   if (!Play.queue.length) { location.hash = "#home"; toast("Nothing left for today."); return; }
   renderQuestion();
@@ -1324,22 +1409,29 @@ function ruleText(s, answered) {
   const rules = groups.map((g) => `${g.labels.join(" · ")} (Day ${g.day})`).join(" · ");
   return answered && sp.es ? `${sp.es} → ${sp.pt || s.cloze.toLowerCase()}: ${rules}` : rules;
 }
-function splitSentence(pt, cloze) {
-  const re = /[\p{L}\p{N}'-]+/gu; let m;
-  while ((m = re.exec(pt))) if (m[0].toLowerCase() === cloze.toLowerCase()) return [pt.slice(0, m.index), m[0], pt.slice(m.index + m[0].length)];
+/* The sentence around its blank: [before, the word(s), after]. nth = which occurrence (re-asked sentences blank a word that
+   may come twice); the answer may be a phrase (o que, estava dormindo). */
+function splitSentence(pt, cloze, nth = 0) {
+  const want = String(cloze).toLowerCase(); let m, k = 0;
+  if (/\s/.test(want)) {
+    const re = new RegExp(`(^|[^\\p{L}])(${want.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})(?![\\p{L}])`, "giu");
+    while ((m = re.exec(pt))) { const at = m.index + m[1].length; if (k++ === nth) return [pt.slice(0, at), pt.slice(at, at + m[2].length), pt.slice(at + m[2].length)]; }
+  } else {
+    const re = /[\p{L}\p{N}'-]+/gu;
+    while ((m = re.exec(pt))) if (m[0].toLowerCase() === want && k++ === nth) return [pt.slice(0, m.index), m[0], pt.slice(m.index + m[0].length)];
+  }
   return [pt + " ", cloze, ""];
 }
 function renderQuestion() {
   const item = Play.queue[Play.idx], id = item.id, s = BYID[id], card = S.c[id];
   Play.answered = false; Play.cur = s; Play.tries = 0; Play.ro?.disconnect(); Play.onStar = null;
-  const [pre, word, post] = splitSentence(s.pt, s.cloze);
+  const [pre, word, post] = splitSentence(s.pt, s.cloze, s.nth || 0);
   const mode = answerMode();
   const dots = h("div", { class: "dots", "aria-label": `Sentence ${Play.idx + 1} of ${Play.queue.length}` }, Play.queue.map((q, i) => h("i", { class: i < Play.idx ? (Play.outcomes[i] ? "ok" : "no") : i === Play.idx ? "cur" : q.retry ? "retry" : "" })));
   const segBtn = (m, label) => h("button", { type: "button", class: S.set.mode === m ? "on" : "", onclick: () => { if (Play.answered) return; S.set.mode = m; S.st = Date.now(); save(); renderQuestion(); } }, label);
   const bar = h("div", { class: "playbar" },
     h("a", { class: "icon-btn", href: "#home", title: "Stop and see stats", "aria-label": "Stop", html: ICON.close }),
     dots, ALLOW_PICK ? h("div", { class: "seg", role: "group", "aria-label": "Answer mode" }, segBtn("type", "Type"), segBtn("choice", "Pick")) : null,
-    h("button", { class: "icon-btn later-btn", type: "button", title: "Back of the line: show it after all the others", "aria-label": "Back of the line: show it after all the others", html: ICON.later, onpointerdown: (e) => e.preventDefault(), onclick: () => sendToBack(id) }),
     muteButton(),
     starButton(id, "icon-btn star-btn", (on) => {
       if (Play.answered && Play.onStar) Play.onStar(on);
@@ -1353,36 +1445,76 @@ function renderQuestion() {
   // The course rule the missing word follows, small above everything, shown once you've answered (Settings can turn it off).
   // Its space is kept while hidden, so the sentence doesn't move when it appears.
   const ruleEl = s.sp && S.set.rules !== false && ruleText(s, true) ? h("div", { class: "rule-line", lang: "es", title: "Spanish → Portuguese rule from the course", style: "visibility:hidden" }, ruleText(s, true)) : null;
-  const en = h("div", { class: "en" + (S.set.showEn ? "" : " hidden"), title: S.set.showEn ? "" : "Tap to show the English", onclick: (e) => e.currentTarget.classList.remove("hidden") }, s.en);
+  const enText = (txt) => h("div", { class: "en" + (S.set.showEn ? "" : " hidden"), title: S.set.showEn ? "" : "Tap to show the English", onclick: (e) => e.currentTarget.classList.remove("hidden") }, txt);
   const fb = h("div", { class: "fb-wrap", "aria-live": "polite" });
-  let input = null, blankEl;
-  if (mode === "type") {
-    input = h("input", { class: "ans-inp", type: "text", id: "answer", autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: "false", enterkeyhint: "done", "aria-label": "Missing word", style: `width:${Math.max(4, word.length + 2)}ch` });
-    blankEl = input;
-  } else blankEl = h("span", { class: "blank", style: `width:${Math.max(4, word.length + 1)}ch` }, word);
-  const sentence = h("div", { class: "sentence", lang: "pt-BR" }, pre, blankEl, post);
-  const q = h("section", { class: "stage" }, ruleEl, meta, sentence, en);
+  const inputAttrs = { type: "text", autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: "false" };
+  // The task: one blank (the usual), a change to make (tf), two blanks (two) or a whole sentence to translate (tr).
+  // Every kind is typed; "Pick from 4" only exists for one blank.
+  const task = s.t || "", typing = task ? true : mode === "type";
+  let input = null, input2 = null, blankEl = null, sentence, en = null, above = null, trBox = null, parts3 = null;
+  const slotEl = (inp, hint) => h("span", { class: "slot" }, inp, hint ? h("small", { class: "slot-hint" }, hint) : null);
+  if (task === "tr") {
+    // The prompt is the English (or the Spanish), and the answer box is a full line under it.
+    above = h("div", { class: "task-ask" }, s.from === "es" ? "Say it in Portuguese (from Spanish)" : "Say it in Portuguese");
+    sentence = h("div", { class: "sentence prompt", lang: s.from === "es" ? "es" : "en" }, s.from === "es" ? s.es : s.en);
+    if (s.from === "es") en = enText(s.en);
+    input = h("textarea", Object.assign({}, inputAttrs, { class: "tr-inp", id: "answer", rows: 2, enterkeyhint: "done", "aria-label": "Your sentence in Portuguese", placeholder: "Type the whole sentence" }));
+    trBox = h("div", { class: "tr-box" }, input);
+  } else if (task === "two") {
+    const [a1, w1, rest] = splitSentence(s.pt, s.cloze), [a2, w2, a3] = splitSentence(rest, s.cloze2);
+    parts3 = [a1, w1, a2, w2, a3];
+    input = h("input", Object.assign({}, inputAttrs, { class: "ans-inp", id: "answer", enterkeyhint: "next", "aria-label": "First missing word" + (s.hint ? ` (${s.hint})` : ""), style: `width:${Math.max(4, w1.length + 2)}ch` }));
+    input2 = h("input", Object.assign({}, inputAttrs, { class: "ans-inp", id: "answer2", enterkeyhint: "done", "aria-label": "Second missing word" + (s.hint2 ? ` (${s.hint2})` : ""), style: `width:${Math.max(4, w2.length + 2)}ch` }));
+    sentence = h("div", { class: "sentence", lang: "pt-BR" }, a1, slotEl(input, s.hint), a2, slotEl(input2, s.hint2), a3);
+    en = enText(s.en);
+  } else {
+    if (typing) {
+      input = h("input", Object.assign({}, inputAttrs, { class: "ans-inp", id: "answer", enterkeyhint: "done", "aria-label": "Missing word", style: `width:${Math.max(4, word.length + 2)}ch` }));
+      blankEl = input;
+    } else blankEl = h("span", { class: "blank", style: `width:${Math.max(4, word.length + 1)}ch` }, word);
+    if (task === "tf") above = h("div", { class: "tf-box" }, h("div", { class: "task-ask" }, s.ask), h("div", { class: "tf-from", lang: "pt-BR" }, s.from), h("div", { class: "tf-arrow", "aria-hidden": "true" }, "↓"));
+    if (task === "cj") above = h("div", { class: "task-ask" }, s.ask);
+    if (s.hint && input) blankEl = slotEl(input, s.hint);                    // drills and re-asked sentences: the hint under the box
+    if (task === "wd") {
+      // A word card: the meaning is the prompt, you type the Portuguese (for a verb, its dictionary form).
+      above = h("div", { class: "wd-box" }, h("div", { class: "task-ask" }, s.ask), h("div", { class: "sentence prompt", lang: "en" }, s.en));
+      sentence = h("div", { class: "sentence", lang: "pt-BR" }, blankEl);
+    } else {
+      sentence = h("div", { class: "sentence", lang: "pt-BR" }, pre, blankEl, post);
+      en = enText(s.en);
+    }
+  }
+  const q = h("section", { class: "stage" + (task ? " task-" + task : "") }, ruleEl, meta, above, sentence, en, trBox);
   const controls = h("div", { style: "display:grid;gap:10px" });
-  if (mode === "type") {
-    const accents = h("div", { class: "accents", "aria-label": "Accented letters" }, ["á", "â", "ã", "à", "é", "ê", "í", "ó", "ô", "õ", "ú", "ç"].map((ch) => h("button", { type: "button", tabindex: -1, onpointerdown: (e) => { e.preventDefault(); insertAtCursor(input, ch); } , onclick: (e) => { if (e.detail === 0) insertAtCursor(input, ch); } }, ch)));
+  if (typing) {
+    Play.lastInput = input;
+    for (const inp of [input, input2]) if (inp) inp.addEventListener("focus", () => (Play.lastInput = inp));
+    const accents = h("div", { class: "accents", "aria-label": "Accented letters" }, ["á", "â", "ã", "à", "é", "ê", "í", "ó", "ô", "õ", "ú", "ç"].map((ch) => h("button", { type: "button", tabindex: -1, onpointerdown: (e) => { e.preventDefault(); insertAtCursor(Play.lastInput, ch); } , onclick: (e) => { if (e.detail === 0) insertAtCursor(Play.lastInput, ch); } }, ch)));
+    const answer = (gaveUp) => (task === "two" ? answerTwo(input.value, input2.value, gaveUp) : task === "tr" ? answerSentence(input.value, gaveUp) : answerTyped(input.value, gaveUp));
     const check = h("button", { class: "btn primary", type: "button", style: "flex:1" }, "Check");
     const dunno = h("button", { class: "btn", type: "button" }, "Don't know");
-    check.addEventListener("click", () => answerTyped(input.value));
-    dunno.addEventListener("click", () => answerTyped("", true));
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); answerTyped(input.value); } });
-    if ((S.set.accents || "ignore") !== "ignore") controls.append(accents);
+    check.addEventListener("click", () => answer(false));
+    dunno.addEventListener("click", () => answer(true));
+    input.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || e.shiftKey) return;
+      e.preventDefault(); e.stopPropagation();
+      if (input2 && !norm(input2.value)) input2.focus(); else answer(false);       // two blanks: Enter goes on to the second
+    });
+    input2?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); if (!norm(input.value)) input.focus(); else answer(false); } });
+    // Accents: always for whole sentences (lots of them to type), otherwise when Settings asks for them.
+    if ((S.set.accents || "ignore") !== "ignore" || task === "tr") controls.append(accents);
     controls.append(h("div", { class: "row" }, check, dunno));
   } else {
     const opts = shuffle([s.cloze, ...s.opts]);
     const grid = h("div", { class: "choices" }, opts.map((o, k) => h("button", { type: "button", "data-k": k + 1, onclick: () => answerChoice(o, grid) }, o)));
     controls.append(grid);
   }
-  Play.els = { q, sentence, blankEl, controls, fb, en, word, pre, post, fillMeta, ruleEl };
+  Play.els = { q, sentence, blankEl, controls, fb, en, word, pre, post, fillMeta, ruleEl, trBox, parts3 };
   $("#view").replaceChildren(bar, q, controls, fb);
   if (input) setTimeout(() => input.focus(), 30);
 }
-/* Back of the line from the play bar: out of this round (before or after answering) and behind every other sentence.
-   Undo puts it back in line and, mid-round, shows it next. */
+/* Back of the line, from the last choice in "Review in…" after you answer: out of this round and behind every other
+   sentence, and on to the next one. Undo puts it back in line and, mid-round, shows it next. */
 function sendToBack(id) {
   setBack(id, true);
   for (let k = Play.queue.length - 1; k > Play.idx; k--) if (Play.queue[k].id === id) Play.queue.splice(k, 1);   // its repeat at the end of the round
@@ -1414,7 +1546,8 @@ const SPANISH = new Set(("hay muy pero tambien yo es con y el los las una unas h
   "hacer hago hace hizo dijo dice tiempo siempre nuevo nueva ciudad puerta noche hijo hija mujer llamar llamo llega llegar llego despues entonces ahora ayer " +
   "senor senora nino nina poco poca mismo misma bien ya ese esa eso esto aquel aquella su sus nuestro nuestra leche playa hermano hermana trabajo trabajar " +
   "quien cual hasta sin mejor peor feo fea calle coche estoy estas estan somos soy eres sois comida cerveza agua hambre necesito necesita ayuda tarde manana " +
-  "porque quieren pueden tenemos hemos he ha han").split(" ").filter((w) => w && !ALSO_PORTUGUESE.has(w)));
+  "porque quieren pueden tenemos hemos he ha han cuanto cuanta cuantos cuantas lejos lleno llena llenos conocer conozco conoces quedo quedas quedamos " +
+  "dinero cosa cosas luego quiza quizas tampoco").split(" ").filter((w) => w && !ALSO_PORTUGUESE.has(w)));
 /* Letters apart: insertions, deletions and swaps of one letter each count as 1. */
 function lettersOff(a, b) {
   a = [...a]; b = [...b];
@@ -1446,35 +1579,411 @@ function accentPairNote(typed, answer) {
   if (!pair || ![k, pair[1]].includes(norm(answer))) return null;
   return [[k, pair[0]], [pair[1], pair[2]]];
 }
-function answerTyped(value, gaveUp = false) {
-  if (Play.answered) return;
-  const s = Play.cur, accepted = [s.cloze, ...(s.alts || [])];
-  if (!gaveUp && !norm(value)) { $("#answer")?.focus(); return; }
-  const accentMode = S.set.accents || "ignore";            // "ignore" | "remind" | "strict"
-  const cmp = (x) => (accentMode === "strict" ? norm(x) : bare(x));
-  let ok = false, accentNote = false, offBy = null, nearTarget = null, matched = null;
-  if (!gaveUp) {
-    matched = accepted.find((a) => norm(a) === norm(value)) || null;
-    if (matched) ok = true;
-    else if (accentMode !== "strict" && (matched = accepted.find((a) => bare(a) === bare(value)) || null)) { ok = true; accentNote = accentMode === "remind"; }
-    if (!ok) {
-      // A Spanish word, or a near miss (1 letter off on short words, up to 2 on longer ones): one more try.
-      const spanish = SPANISH.has(bare(value));
-      let best = 99;
-      for (const a of accepted) { const d = lettersOff(cmp(a), cmp(value)); if (d <= (cmp(a).length <= 3 ? 1 : 2) && d < best) { best = d; nearTarget = a; } }
-      if (best <= 2) offBy = best;
-      if (Play.tries === 0 && (spanish || best <= 2)) {
-        recordAnswer(Object.assign({ id: s.id, a: value.trim(), ok: 0, k: spanish ? "spanish" : "near", m: "type" }, best <= 2 ? { off: best } : {}));
-        Play.tries++;
-        const toAlt = nearTarget && norm(nearTarget) !== norm(s.cloze);
-        const title = spanish ? "That's Spanish!" : `So close${toAlt ? " to one of the right answers" : ""}: ${best} letter${best > 1 ? "s" : ""} off`;
-        Play.els.fb.replaceChildren(h("div", { class: "fb near" }, h("div", { class: "lbl" }, title), h("div", {}, spanish ? "What's the Portuguese? Try again." : "Fix it and check again.")));
-        const inp = $("#answer"); if (inp) { inp.focus(); inp.select(); }
-        return;
-      }
+/* ---------- topics and kinds of mistakes: what your answers say about you ---------- */
+/* src/topic-report.mjs runs this same block on Claude's computer (between the two markers), so the plan Claude writes
+   uses exactly the numbers you see. It may use only: BYID, norm, bare, lettersOff, SPANISH, dayKey, dayNum. */
+/* @insights-start */
+const TOPIC_STATES = { weak: "Struggling", mid: "Getting there", strong: "Mastered", new: "Just started", todo: "Not started" };
+const MISTAKE_KINDS = { spanish: "Spanish slipped in", form: "Right word, wrong form", small: "Mixed up small words", order: "Word order", spelling: "Spelling", other: "Another word", dk: "Didn't know" };
+const SMALL_WORDS = new Set(("o a os as um uma uns umas de do da dos das em no na nos nas num numa nuns numas por pelo pela pelos pelas para pra pro pros pras com sem ate ao aos e ou " +
+  "que se me te lhe lhes mim ti eu tu ele ela eles elas isso isto aquilo esse essa este esta aquele aquela meu minha seu sua dele dela nesse nessa neste nesta " +
+  "naquele naquela desse dessa deste desta daquele daquela la lo le el los las del al y en con").split(" "));
+/* Spoken short forms written out, so a translation with tá matches one with está, pra matches para. */
+const TR_SAME = { ce: "voce", ces: "voces", vc: "voce", to: "estou", ta: "esta", tava: "estava", tavam: "estavam", tamo: "estamos", pra: "para", pro: "para o", pros: "para os", pras: "para as", num: "em um", numa: "em uma" };
+/* What a task wants, blank by blank: [[answer, ...also accepted], ...]. A translation is one "blank" of whole sentences. */
+const slotsOf = (s) => (s.t === "two" ? [[s.cloze, ...(s.alts || [])], [s.cloze2, ...(s.alts2 || [])]] : s.t === "tr" ? [[s.pt, ...(s.alts || [])]] : [[s.cloze, ...(s.alts || [])]]);
+const trWords = (x) => bare(x).split(" ").filter(Boolean).flatMap((w) => (TR_SAME[w] || w).split(" "));
+const sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+/* A whole-sentence answer matches when the words match (no punctuation, capitals or accents; a leading eu may be dropped). */
+function trMatch(typed, answer) {
+  const u = trWords(typed), a = trWords(answer);
+  return sameList(u, a) || (a[0] === "eu" && sameList(u, a.slice(1))) || (u[0] === "eu" && sameList(u.slice(1), a));
+}
+/* Words of a typed translation that come from Spanish: a Spanish word, or one close to a word of the Spanish prompt that
+   no right answer uses (the false friend the prompt sets up). */
+function trapWords(s, typed) {
+  const fine = new Set(slotsOf(s)[0].flatMap(trWords)), es = s.es ? bare(s.es).split(" ") : [];
+  return String(typed || "").split(/\s+/).filter((w) => {
+    const b = bare(w); if (!b || fine.has(TR_SAME[b] || b)) return false;
+    return SPANISH.has(b) || /ll|ñ/.test(norm(w)) || es.some((x) => x.length > 3 && lettersOff(x, b) <= (x.length > 6 ? 2 : 1));
+  });
+}
+const sharedStart = (x, y) => { let i = 0; while (i < x.length && i < y.length && x[i] === y[i]) i++; return i; };
+/* One wrong blank: why it was wrong. */
+function slotKind(s, typed, accepted) {
+  const b = bare(typed); if (!b) return "dk";
+  const want = accepted.map(bare), es = s.sp && s.sp.es ? bare(s.sp.es) : "";
+  if (SPANISH.has(b) || (es && lettersOff(es, b) <= 1) || (/ll|ñ/.test(norm(typed)) && !want.some((w) => /ll/.test(w)))) return "spanish";
+  const forms = [...((s.w && s.w.forms) || []), (s.w && s.w.root) || ""].filter(Boolean).map(bare);
+  // Another form of the same word: a listed form or the root; for verbs the same stem with another ending; for other
+  // words the same word with another gender or number ending (-o/-a/-s/-es).
+  const verb = !!(s.w && s.w.pos === "verb"), infl = /^(a|o|as|os|s|es|e|)$/;
+  if (forms.includes(b) || want.some((w) => { const k = sharedStart(w, b); return w.length > 2 && k < Math.max(w.length, b.length) && k >= 3 && (verb ? k >= Math.min(w.length, b.length) - 3 : infl.test(w.slice(k)) && infl.test(b.slice(k))); })) return "form";
+  if (b.length >= 3 && want.some((w) => w.length >= 3 && lettersOff(w, b) <= (w.length <= 4 ? 1 : w.length >= 7 ? 3 : 2))) return "spelling";
+  if (want.some((w) => w.length > 4 && sharedStart(w, b) >= 4)) return "form";
+  if (want.some((w) => SMALL_WORDS.has(w)) && (SMALL_WORDS.has(b) || b.length <= 3)) return "small";
+  return "other";
+}
+/* One wrong answer (an answer-log entry): why it was wrong. */
+function mistakeKind(s, e) {
+  if (e.dk || !String(e.a || "").trim()) return "dk";
+  if (s.t === "tr") {
+    if (trapWords(s, e.a).length) return "spanish";
+    const u = trWords(e.a), answers = slotsOf(s)[0].map(trWords), sorted = (x) => x.slice().sort().join(" ");
+    if (answers.some((a) => sorted(a) === sorted(u))) return "order";
+    for (const a of answers) if (a.length === u.length) {           // one word different: say why that word was wrong
+      const diff = a.map((w, i) => [w, u[i]]).filter(([w, x]) => w !== x);
+      if (diff.length === 1) return slotKind(s, diff[0][1], [diff[0][0]]);
+    }
+    return "other";
+  }
+  const typed = s.t === "two" ? String(e.a).split(" / ") : [e.a], slots = slotsOf(s);
+  const kinds = slots.map((acc, i) => (acc.some((x) => bare(x) === bare(typed[i] || "")) ? null : slotKind(s, typed[i] || "", acc))).filter(Boolean);
+  return kinds.includes("spanish") ? "spanish" : kinds[0] || "other";
+}
+/* What your answers say per topic. A topic is either a concept (a grammar point, a Spanish trap, a kind of small word) or
+   a set of words (topics.json kind "words").
+   - Concept: judged on first sight. What counts is how often you get a sentence or drill right the very first time you
+     see it (fs on the answer: nothing from the same sentence was shown before), with no second try. Reviews of things
+     you've seen don't count: they show you remember that sentence, not that you've got the concept.
+   - Words: judged on knowing them: how many of the topic's words you've mastered, and how you've done lately (all
+     answers, newest counting most).
+   Here, per topic: every answer (n, score: right = 1, right after a Spanish slip = ½, wrong = 0, the last 20 with the
+   newest counting most) and the first sightings (first: [nailed 1/0, day], then nailed / tried / days in the last 10). */
+const FIRST_WINDOW = 10, FIRST_NEEDED = 8, WORDS_DONE = 0.9;
+function topicStats(answers) {
+  const by = {}, slips = new Map(), seenItem = new Set(), seenBase = new Set();
+  for (const e of answers) {
+    const s = BYID[e.id]; if (!s) continue;
+    const base = s.src || e.id;
+    if (e.k === "spanish" || e.k === "near") { slips.set(e.id, { t: e.t, k: e.k, a: e.a }); continue; }
+    if (e.k !== "first" && e.k !== "again") { seenItem.add(e.id); seenBase.add(base); continue; }
+    // First sight: the answer says so (fs), or for answers saved before that flag, the first answer to it and its sentence.
+    const first = e.k === "first" && (e.fs !== undefined ? e.fs === 1 : !seenItem.has(e.id) && !seenBase.has(base));
+    seenItem.add(e.id); seenBase.add(base);
+    if (!s.g) continue;
+    const slip = slips.get(e.id), slipped = !!slip && e.t - slip.t < 5 * 60000;     // a Spanish word or a near miss, fixed on the second try
+    const v = e.ok ? (slipped && slip.k === "spanish" ? 0.5 : 1) : 0, kind = e.ok ? (slipped ? (slip.k === "spanish" ? "spanish" : mistakeKind(s, { a: slip.a })) : null) : mistakeKind(s, e);
+    const day = dayKey(dayNum(e.t));
+    for (const g of s.g) {
+      const x = by[g] || (by[g] = { pts: [], first: [], days: new Set(), kinds: {}, misses: [] });
+      x.pts.push(v); x.days.add(day);
+      if (first) x.first.push([e.ok && !slipped ? 1 : 0, day]);
+      if (kind) { x.kinds[kind] = (x.kinds[kind] || 0) + 1; x.misses.push({ id: e.id, a: e.ok ? slip.a : e.a, kind, t: e.t, first }); }   // a slip fixed on the second try: what you typed first
     }
   }
-  finish(ok, { typed: gaveUp ? "" : value.trim(), matched, accentNote, offBy, nearTarget, gaveUp, secondTry: Play.tries > 0, canOverride: !ok && !gaveUp });
+  for (const x of Object.values(by)) {
+    const last = x.pts.slice(-20); let sum = 0, wsum = 0;
+    last.forEach((v, i) => { const w = Math.pow(0.9, last.length - 1 - i); sum += w * v; wsum += w; });
+    x.n = x.pts.length; x.score = wsum ? sum / wsum : 0; x.dayCount = x.days.size;
+    const win = x.first.slice(-FIRST_WINDOW);
+    x.n1 = x.first.length; x.tried = win.length; x.nailed = win.reduce((a, [v]) => a + v, 0); x.days10 = new Set(win.map(([, d]) => d)).size;
+    x.misses = x.misses.slice(-12);
+  }
+  return by;
+}
+/* The sentences (or drills) you've already been shown, by the sentence they come from. */
+function seenBases(cards) { const out = new Set(); for (const id in cards) { const s = BYID[id]; out.add((s && s.src) || id); } return out; }
+/* How close a topic is to mastered.
+   - Concept: progress = right first time in your last 10 first sightings, out of the 8 needed. Mastered = 8 of the last 10,
+     on at least 2 different days. Struggling = under half of them. Under 5 first sightings it's too early to call.
+   - Words: progress = how much of the topic's words you've mastered (each one 0–100%). Mastered = 90%. Struggling = under
+     60% right lately.
+   left = new ones you haven't seen yet (nor their sentence). */
+function topicStatus(topic, items, cards, st, bases) {
+  let have = 0, seen = 0, left = 0;
+  for (const s of items) { const c = cards[s.id]; if (c) { seen++; have += c[0] / 4; } else if (!bases.has(s.src || s.id)) left++; }
+  const words = !!topic && topic.kind === "words", n = st ? st.n : 0, score = st ? st.score : 0;
+  if (words) {
+    const progress = items.length ? have / items.length : 0;
+    const state = !n && !seen ? "todo" : n < 5 ? "new" : score < 0.6 ? "weak" : progress >= WORDS_DONE ? "strong" : "mid";
+    return { words, progress, have, seen, left, size: items.length, n, score, state, level: score };
+  }
+  const n1 = st ? st.n1 : 0, tried = st ? st.tried : 0, nailed = st ? st.nailed : 0, rate = tried ? nailed / tried : 0, days = st ? st.days10 : 0;
+  const state = !n1 && !seen ? "todo" : n1 < 5 ? "new" : rate < 0.5 ? "weak" : nailed >= FIRST_NEEDED && days >= 2 ? "strong" : "mid";
+  return { words, progress: Math.min(1, nailed / FIRST_NEEDED), have, seen, left, size: items.length, n, score, n1, tried, nailed, rate, days, state, level: rate };
+}
+/* Every miss by kind, with the latest example of each. */
+function mistakeSummary(answers) {
+  const out = {};
+  for (const e of answers) {
+    const s = BYID[e.id]; if (!s) continue;
+    const kind = e.k === "spanish" ? "spanish" : (e.k === "first" || e.k === "again") && !e.ok ? mistakeKind(s, e) : null;
+    if (!kind) continue;
+    const x = out[kind] || (out[kind] = { n: 0, last: null }); x.n++; x.last = { id: e.id, a: e.a, t: e.t };
+  }
+  return out;
+}
+/* More questions per topic, made from what's already checked (gen: true, kept out of the sentence counts):
+   - a word card per verb (id w.<verb>): its meaning, type the dictionary form (comer);
+   - person drills per verb and tense (id c.<verb>.<tense>.<0–5>): "Ela ___." with the verb as a hint, from the word cards'
+     forms. Persons: eu (me), você (you), ele / ela (someone), a gente and nós (us), eles / elas / vocês (group). The
+     subjunctives and the personal infinitive come in a short frame: "Tomara que ela ___.", "Se eu ___…",
+     "Quando você ___…", "É melhor a gente ___.";
+   - a -ndo drill per verb (id c.<verb>.ger.0): "Ela tá ___." (comendo);
+   - re-asked sentences (id b.<sentence>.<word>): a sentence asked again with the blank on a small word it contains, with
+     a hint where the answer needs one (na ← em + a, minha ← my, nunca ← never, tô ← estou said casually). Up to 2 per
+     sentence. They're new questions for those topics; the first one you see uses up that sentence's "first sight". */
+const PERSON_ROWS = [
+  ["me", 0, [["Eu", "I"]], "Talking about yourself"],
+  ["you", 1, [["Você", "you"]], "Talking to the person you're with"],
+  ["someone", 1, [["Ela", "she"], ["Ele", "he"], ["Minha irmã", "my sister"], ["O Pedro", "Pedro"], ["Meu pai", "my dad"], ["A Ana", "Ana"]], "Talking about someone"],
+  ["us", 1, [["A gente", "we (a gente)"]], "Talking about us"],
+  ["us", 2, [["Nós", "we (nós)"]], "Talking about us"],
+  ["group", 3, [["Eles", "they"], ["Elas", "they (women)"], ["Vocês", "you all"], ["Meus pais", "my parents"], ["Os meninos", "the boys"], ["Minhas amigas", "my friends (women)"]], "Talking about a group"],
+];
+const lowFirst = (x) => x[0].toLowerCase() + x.slice(1);
+const DRILL_TENSES = {
+  present: { key: "pres", topic: "present", label: "now, or usually", level: "A1" },
+  preterite: { key: "pret", topic: "preterite", label: "past: what happened", level: "A2" },
+  imperfect: { key: "impf", topic: "imperfect", label: "past: used to, was …ing", level: "A2" },
+  conditional: { key: "cond", topic: "future-would", label: "would", level: "B1" },
+  "present subjunctive": { key: "psub", topic: "subj-present", label: "hoping: tomara que", level: "B1", frame: (s, f) => `Tomara que ${s} ${f}.`,
+    why: (s, f) => `After **tomara que** (I hope) the verb takes the subjunctive: **tomara que ${s} ${f}**, like Spanish *ojalá que*.` },
+  "imperfect subjunctive": { key: "isub", topic: "subj-if", label: "if it were so: se", level: "B1", frame: (s, f) => `Se ${s} ${f}…`,
+    why: (s, f) => `An "if" that isn't real takes the past subjunctive: **se ${s} ${f}…** (Spanish *si* + *-ra* / *-se*).` },
+  "future subjunctive": { key: "fsub", topic: "subj-future", label: "when, later: quando", level: "B1", frame: (s, f) => `Quando ${s} ${f}…`,
+    why: (s, f) => `"When", about the future, takes the future subjunctive: **quando ${s} ${f}…**. Spanish uses the present subjunctive here (*cuando llegues*); Portuguese has a form of its own.` },
+  "personal infinitive": { key: "pinf", topic: "pers-inf", label: "é melhor + infinitive with a person", level: "B1", frame: (s, f) => `É melhor ${s} ${f}.`,
+    why: (s, f) => `After **é melhor**, the infinitive can take its own person: **é melhor ${s} ${f}**. Spanish needs *que* + subjunctive (*es mejor que…*).` },
+};
+const SPOKEN_FORMS = { estou: ["tô"], "está": ["tá"], estamos: ["tamo"], "estão": ["tão"], estava: ["tava"], estavam: ["tavam"] };
+const GERUND_ROWS = [["Eu tô", "I'm"], ["Ela tá", "she's"], ["A gente tá", "we're"], ["Eles tão", "they're"], ["Você tá", "you're"], ["Minha mãe tá", "my mom's"]];
+/* Re-asked sentences: word → [topics, hint, why]. Order matters: the first rule that fits a word wins. */
+const GENDER_FLIP = { leite: ["o", "la leche"], sangue: ["o", "la sangre"], mel: ["o", "la miel"], sal: ["o", "la sal"], nariz: ["o", "la nariz"], costume: ["o", "la costumbre"],
+  sinal: ["o", "la señal"], legume: ["o", "la legumbre"], computador: ["o", "la computadora"], protesto: ["o", "la protesta"], ponte: ["a", "el puente"], "árvore": ["a", "el árbol"],
+  viagem: ["a", "el viaje"], dor: ["a", "el dolor"], cor: ["a", "el color"], mensagem: ["a", "el mensaje"], garagem: ["a", "el garaje"], paisagem: ["a", "el paisaje"],
+  linguagem: ["a", "el lenguaje"], origem: ["a", "el origen"], equipe: ["a", "el equipo"], massagem: ["a", "el masaje"], bagagem: ["a", "el equipaje"], passagem: ["a", "el pasaje"],
+  homenagem: ["a", "el homenaje"], coragem: ["a", "el coraje"], tatuagem: ["a", "el tatuaje"], "análise": ["a", "el análisis"] };
+const GENDER_PAIRS = [["o", "a"], ["um", "uma"], ["esse", "essa"], ["este", "esta"], ["aquele", "aquela"], ["meu", "minha"], ["seu", "sua"], ["nosso", "nossa"], ["no", "na"], ["do", "da"], ["pelo", "pela"], ["ao", "à"], ["nesse", "nessa"], ["desse", "dessa"], ["muito", "muita"], ["todo", "toda"]];
+const RB_WORDS = {};
+const rb = (topics, why, list) => { for (const [w, hint, note] of list) if (!RB_WORDS[w]) RB_WORDS[w] = [topics, hint, why(w, hint, note)]; };
+rb(["tr-muito", "agreement"], (w) => `Spanish has *muy* and *mucho*; Portuguese has one word, **muito**, and it matches the noun when it means much or many: **muita gente**, **muitos amigos**. Here: **${w}**.`,
+  [["muito", "muy / mucho"], ["muita", "mucha"], ["muitos", "muchos"], ["muitas", "muchas"]]);
+rb(["questions"], (w, h, note) => `**${w}** = ${h}${note ? ` (Spanish *${note}*)` : ""}.`, [["quem", "who", "quién"], ["onde", "where", "dónde"], ["quando", "when", "cuándo"], ["como", "how", "cómo"],
+  ["quanto", "how much", "cuánto"], ["quanta", "how much", "cuánta"], ["quantos", "how many", "cuántos"], ["quantas", "how many", "cuántas"], ["cadê", "where's", ""], ["aonde", "where to", "adónde"]]);
+rb(["negatives"], (w, h, note) => `**${w}** = ${h} (Spanish *${note}*).${w === "nada" || w === "ninguém" ? ` With a verb after it, keep **não** before the verb: **não tem ${w}**.` : w === "nunca" ? " Before the verb it needs no **não**." : ""}`,
+  [["nada", "nothing", "nada"], ["nunca", "never", "nunca"], ["ninguém", "nobody", "nadie"], ["nenhum", "no, not one", "ningún"], ["nenhuma", "no, not one", "ninguna"], ["nem", "not even / nor", "ni"]]);
+rb(["comparing"], (w, h, note) => `**${w}** = ${h} (Spanish *${note}*).`, [["melhor", "better / best", "mejor"], ["pior", "worse / worst", "peor"], ["maior", "bigger / biggest", "mayor"], ["menor", "smaller / smallest", "menor"]]);
+rb(["connectors"], (w, h, note) => `**${w}** = ${h} (Spanish *${note}*).${w === "mas" ? " Without an accent: **más** is \"bad\"." : w === "embora" ? " It takes the subjunctive: **embora seja**." : ""}`,
+  [["mas", "but", "pero"], ["porque", "because", "porque"], ["então", "so / then", "entonces"], ["enquanto", "while", "mientras"], ["embora", "although", "aunque"]]);
+rb(["pronouns"], (w, h, note) => note, [["me", "me", "**me** goes before the verb in Brazil: **me liga**, **me ajuda**, **ela me viu**."], ["te", "you", "**te** = you, before the verb: **te amo**, **te ligo**, even when you say **você** (Spanish *te*)."],
+  ["lhe", "to you / him / her", "**lhe** = to you, to him, to her. It sounds formal; in speech Brazilians say **pra você**, **pra ele**."], ["mim", "me", "After a preposition, me becomes **mim**: **pra mim**, **de mim** (Spanish *mí*)."],
+  ["comigo", "with me", "**comigo** = with me (Spanish *conmigo*)."], ["contigo", "with you", "**contigo** = with you (Spanish *contigo*). With **você**, people also say **com você**."]]);
+rb(["possessives", "contractions"], (w, h, note) => `**${w}** = ${h}: ${note}. It goes after the noun: **o carro ${w}**. (**Seu** usually means your.)`,
+  [["dele", "de + ele", "his"], ["dela", "de + ela", "her"], ["deles", "de + eles", "their"], ["delas", "de + elas", "their"]]);
+rb(["possessives", "agreement"], (w, h) => `**${w}** = ${h}. It matches the thing owned, not the owner: **minha casa**, **meu carro**, **nossas amigas**.`,
+  [["meu", "my"], ["minha", "my"], ["meus", "my"], ["minhas", "my"], ["seu", "your / his / her"], ["sua", "your / his / her"], ["seus", "your / his / her"], ["suas", "your / his / her"],
+   ["nosso", "our"], ["nossa", "our"], ["nossos", "our"], ["nossas", "our"]]);
+rb(["time-words"], (w, h, note) => `**${w}** = ${h} (Spanish *${note}*).${w === "ainda" ? " **Ainda não** = not yet." : w === "cedo" ? " Careful: *temprano* isn't Portuguese." : w === "já" ? " **Já** + past = already, or ever in a question: **você já foi?**" : ""}`,
+  [["já", "already / ever", "ya"], ["ainda", "still / yet", "todavía"], ["logo", "soon / right (there)", "pronto, luego"], ["depois", "after / later", "después"], ["antes", "before", "antes"],
+   ["sempre", "always", "siempre"], ["agora", "now", "ahora"], ["ontem", "yesterday", "ayer"], ["hoje", "today", "hoy"], ["amanhã", "tomorrow", "mañana"], ["cedo", "early", "temprano"]]);
+rb(["spoken"], (w, h) => `**${w}** is how people say **${h.replace(/, said casually$/, "")}**. You'll hear it far more than the full form.`,
+  [["tô", "estou, said casually"], ["tá", "está, said casually"], ["tava", "estava, said casually"], ["tavam", "estavam, said casually"], ["cê", "você, said casually"], ["tamo", "estamos, said casually"],
+   ["pra", "para, said casually"], ["pro", "para o, said casually"], ["né", "não é, said casually"]]);
+rb(["contractions", "por-para"], (w, h) => `**${w}** = ${h}: **por** glues onto the article (**pelo**, **pela**): through the, by the, for the.`,
+  [["pelo", "por + o"], ["pela", "por + a"], ["pelos", "por + os"], ["pelas", "por + as"]]);
+rb(["contractions"], (w, h) => `**${w}** = ${h}. Portuguese glues **em**, **de** and **a** onto the next little word (**no**, **da**, **num**, **à**); Spanish only does it with *al* and *del*.`,
+  [["no", "em + o"], ["na", "em + a"], ["nas", "em + as"], ["do", "de + o"], ["da", "de + a"], ["dos", "de + os"], ["das", "de + as"], ["num", "em + um"], ["numa", "em + uma"],
+   ["nesse", "em + esse"], ["nessa", "em + essa"], ["neste", "em + este"], ["nesta", "em + esta"], ["naquele", "em + aquele"], ["naquela", "em + aquela"], ["desse", "de + esse"],
+   ["dessa", "de + essa"], ["deste", "de + este"], ["desta", "de + esta"], ["daquele", "de + aquele"], ["daquela", "de + aquela"], ["daqui", "de + aqui"], ["ao", "a + o"], ["à", "a + a"], ["às", "a + as"], ["aos", "a + os"]]);
+rb(["por-para"], (w) => (w === "por" ? "**por** = through, by, per, because of, in exchange for (Spanish *por*)." : `**${w}** = for, to, in order to (Spanish *para*). In speech it's **pra**.`),
+  [["por", ""], ["para", ""]]);
+function reasked(s) {
+  if (s.t || !s.pt || !s.cloze) return [];
+  const toks = [], re = /[\p{L}'-]+/gu; let m;
+  while ((m = re.exec(s.pt))) toks.push({ w: m[0], lw: m[0].toLowerCase(), at: m.index });
+  const out = [], seen = {}, blank = String(s.cloze).toLowerCase(), question = /\?/.test(s.pt);
+  const prev = (i) => (i > 0 ? toks[i - 1].lw : ""), next = (i) => (toks[i + 1] ? toks[i + 1].lw : ""), after = (i) => s.pt.slice(toks[i].at + toks[i].w.length).trimStart()[0] || "";
+  const clauseStart = (i) => i === 0 || /[,.!?:;—]\s*$/.test(s.pt.slice(0, toks[i].at)) || prev(i) === "e";
+  toks.forEach((t, i) => {
+    const nth = seen[t.lw] = (seen[t.lw] ?? -1) + 1;
+    if (t.lw === blank || blank.split(" ").includes(t.lw)) return;
+    let topics, hint, why, alts = [];
+    // a little word before a noun whose gender is the opposite of Spanish's
+    const flip = GENDER_FLIP[next(i)], pair = GENDER_PAIRS.find((p) => p.includes(t.lw));
+    if (flip && pair) {
+      const [art, es] = flip;
+      topics = ["tr-gender", "agreement"]; hint = pair.join(" / ");
+      why = `**${next(i)}** is ${art === "o" ? "masculine" : "feminine"} in Portuguese, but Spanish says *${es}*: so **${t.lw} ${next(i)}**.`;
+    } else if (["de", "do", "da", "dos", "das"].includes(t.lw) && /^gost/.test(prev(i))) {
+      topics = ["tr-gostar", "prepositions"]; hint = "";
+      why = `In Portuguese you do the liking, and the thing takes **de**: **eu gosto de café** (Spanish *me gusta el café*). With an article it's **do**, **da**: **gosto do Rio**.`;
+      if (!/(ar|er|ir|or)$/.test(next(i))) alts = t.lw === "de" ? ["do", "da", "dos", "das"] : ["de"];
+    } else if (RB_WORDS[t.lw]) {
+      [topics, hint, why] = RB_WORDS[t.lw];
+      if (topics[0] === "questions" && !(question && clauseStart(i))) { if (t.lw !== "quando") return; [topics, hint, why] = [["connectors"], "when", "**quando** = when (Spanish *cuando*)."]; }
+      if ((t.lw === "nossa" || t.lw === "nosso") && /[!,.]/.test(after(i))) return;                           // Nossa! = wow
+      if (/^(seu|sua)$/.test(t.lw) && /^\p{Lu}/u.test(toks[i + 1] ? toks[i + 1].w : "")) return;            // Seu João
+      if (t.lw === "embora" && /^(ir|vou|vai|vamos|vão|foi|fui|fomos|foram|ia|iam|indo|bora|vá)$/.test(prev(i))) return;   // ir embora = to leave
+      if (t.lw === "nada" && prev(i) === "de") return;                                                         // de nada
+      if (t.lw === "já" && (prev(i) === "já" || next(i) === "já")) return;                                        // já já
+      if ((t.lw === "para" || t.lw === "por") && (after(i) === "!" || i === 0)) return;                          // Para! = stop
+      if (t.lw === "para") alts = ["pra"];
+      if (t.lw === "pra") alts = [];
+    } else return;
+    out.push({ id: `b.${s.id}.${i}`, gen: true, src: s.id, g: topics, level: s.level, pt: s.pt, cloze: t.w, nth, alts, hint, en: s.en, why });
+  });
+  // At most 2 per sentence: rarer topics first.
+  const rank = (x) => ["tr-gender", "tr-gostar", "tr-muito", "questions", "negatives", "comparing", "connectors", "pronouns", "possessives", "time-words", "spoken", "por-para", "contractions"].indexOf(x.g[0]);
+  return out.sort((a, b) => rank(a) - rank(b)).slice(0, 2);
+}
+/* The phrase "o que" (what), re-asked: Spanish says qué / lo que. */
+function reaskedQue(s) {
+  if (s.t || !s.pt || /(^|[^\p{L}])o que([^\p{L}]|$)/iu.test(s.cloze || "") ) return [];
+  const m = /(^|[^\p{L}])(o que)(?=[^\p{L}]|$)/iu.exec(s.pt); if (!m || String(s.cloze).toLowerCase() === "que") return [];
+  return [{ id: `b.${s.id}.q`, gen: true, src: s.id, g: ["tr-que"], level: s.level, pt: s.pt, cloze: m[2], nth: 0, alts: [], hint: "qué / lo que", en: s.en,
+    why: `"What" is **o que** in Brazil (Spanish *qué* and *lo que*): **o que você quer?**, **não sei o que fazer**.` }];
+}
+function generatedItems(sentences) {
+  const low = (x) => String(x || "").toLowerCase().trim(), hash = (x) => { let n = 7; for (const ch of x) n = (n * 31 + ch.codePointAt(0)) >>> 0; return n; };
+  const verbs = new Map();       // root → { meanings, level, tenses: { tense: forms } }
+  const levels = ["A1", "A2", "B1"];
+  for (const s of sentences) {
+    const w = s.w; if (!w || w.pos !== "verb" || s.t) continue;
+    const root = low(w.root); if (!/^\p{Ll}{2,24}$/u.test(root)) continue;
+    const v = verbs.get(root) || { meanings: {}, level: "B1", tenses: {} };
+    const m = String(w.meaning || "").trim(); if (m) v.meanings[m] = (v.meanings[m] || 0) + 1;
+    if (levels.indexOf(s.level) < levels.indexOf(v.level)) v.level = s.level;
+    const tense = low(w.tense);
+    if (DRILL_TENSES[tense] && Array.isArray(w.forms) && w.forms.length === 4 && w.forms.every((f) => /^\p{L}+$/u.test(f))) v.tenses[tense] = w.forms.map(low);
+    verbs.set(root, v);
+  }
+  const out = [], prompts = new Map(), core = (m) => low(m).split(/[;(]/)[0].trim(), cores = {};
+  for (const v of verbs.values()) { const m = Object.entries(v.meanings).sort((a, b) => b[1] - a[1])[0]; if (m) cores[core(m[0])] = (cores[core(m[0])] || 0) + 1; }
+  for (const [root, v] of verbs) {
+    const meanings = Object.entries(v.meanings).sort((a, b) => b[1] - a[1] || a[0].length - b[0].length);
+    if (!meanings.length) continue;
+    // The most common meaning; but when another verb means the same (to be: ser and estar), the most common one that says more.
+    const telling = cores[core(meanings[0][0])] > 1 && meanings.find(([m]) => /[;(]/.test(m) && core(m) === core(meanings[0][0]));
+    let meaning = (telling || meanings[0])[0]; if (meaning.length > 44) meaning = meaning.split(/;\s*/).slice(0, 2).join("; ");
+    const pres = v.tenses.present;
+    const card = { id: "w." + root, t: "wd", gen: true, g: ["verbs-vocab"], level: v.level, pt: root, cloze: root, alts: [], en: meaning, ask: "What's the verb?",
+      why: `**${root}** = ${meaning}.${pres ? ` In the present: eu **${pres[0]}**, você / ele / a gente **${pres[1]}**, nós **${pres[2]}**, eles / vocês **${pres[3]}**.` : ""}`,
+      w: Object.assign({ root, meaning, pos: "verb", form: "dictionary form (infinitive)" }, pres ? { tense: "present", forms: pres } : {}) };
+    out.push(card);
+    const same = prompts.get(low(meaning)) || []; same.push(card); prompts.set(low(meaning), same);
+    for (const [tense, forms] of Object.entries(v.tenses)) {
+      const T = DRILL_TENSES[tense];
+      PERSON_ROWS.forEach(([person, slot, subjects, what], i) => {
+        const [subj, subjEn] = subjects[hash(root + tense + i) % subjects.length], form = forms[slot], mid = lowFirst(subj);
+        const all = `eu **${forms[0]}** · você / ele / a gente **${forms[1]}** · nós **${forms[2]}** · eles / vocês **${forms[3]}**`;
+        const who = person === "you" ? `**Você** takes the ele form: **você ${form}**. Spanish *tú* has its own ending; Portuguese **você** doesn't.`
+          : person === "us" && slot === 1 ? `**A gente** means "we" but takes the ele form: **a gente ${form}**. It's how Brazilians usually say "we"; **nós ${forms[2]}** means the same, a bit more formal.`
+          : person === "us" ? `**Nós** takes the -mos form: **nós ${form}**, like Spanish *nosotros*. In speech most Brazilians say **a gente ${forms[1]}** instead.`
+          : person === "group" ? `Eles, elas and vocês all take the same form: **${form}**. (**Vocês** = you all, like Spanish *ustedes*.)`
+          : person === "someone" ? `Anyone you talk about takes the ele form: **${mid} ${form}**.`
+          : `The eu form: **eu ${form}**.`;
+        out.push({ id: `c.${root}.${T.key}.${i}`, t: "cj", gen: true, g: [person, T.topic], level: T.level, pt: T.frame ? T.frame(mid, form) : `${subj} ${form}.`, cloze: form, alts: SPOKEN_FORMS[form] || [],
+          en: `${subjEn} · ${meaning} · ${T.label}`, ask: `${what} · ${T.label}`, hint: root,
+          why: `${T.why ? T.why(mid, form) + " " : ""}${who} All of them: ${all}.`, w: { root, meaning, pos: "verb", form: `${tense}, ${mid}`, tense, forms } });
+      });
+    }
+    // -ndo: tô comendo, tá saindo (pôr → pondo).
+    if (!["haver", "dever"].includes(root)) {
+      const ger = /ôr$/.test(root) ? root.slice(0, -2) + "ondo" : root.replace(/r$/, "ndo"), [subj, subjEn] = GERUND_ROWS[hash(root) % GERUND_ROWS.length];
+      out.push({ id: `c.${root}.ger.0`, t: "cj", gen: true, g: ["ongoing"], level: "A1", pt: `${subj} ${ger}.`, cloze: ger, alts: [], en: `${subjEn} · ${meaning} · right now`,
+        ask: "Right now: tô / tá + -ndo", hint: root, w: { root, meaning, pos: "verb", form: "gerund (-ndo), after tô / tá" },
+        why: `**tô / tá + -ndo** = happening right now: **${lowFirst(subj)} ${ger}**. ${/ar$/.test(root) ? "Spanish *-ando* stays **-ando**." : "Spanish *-iendo* becomes **-endo** or **-indo**: *comiendo* → **comendo**, *saliendo* → **saindo**."}` });
+    }
+  }
+  // Two verbs with the same meaning shown (to know…): either one counts.
+  for (const cards of prompts.values()) if (cards.length > 1) for (const c of cards) c.alts = cards.filter((x) => x !== c).map((x) => x.cloze);
+  for (const s of sentences) out.push(...reasked(s), ...reaskedQue(s));
+  return out;
+}
+/* @insights-end */
+let topicMemo = { key: "", stats: {} };
+function myTopicStats() {
+  const all = allAnswers(), key = all.length + ":" + (all.length ? all[all.length - 1].t : 0) + ":" + SENT.length;
+  if (topicMemo.key !== key) topicMemo = { key, stats: topicStats(all) };
+  return topicMemo.stats;
+}
+
+/* One blank: right (and with which accepted answer), and if not, whether it was Spanish or how near. */
+function checkSlot(value, accepted) {
+  const accentMode = S.set.accents || "ignore";            // "ignore" | "remind" | "strict"
+  const cmp = (x) => (accentMode === "strict" ? norm(x) : bare(x));
+  let matched = accepted.find((a) => norm(a) === norm(value)) || null, ok = !!matched, accentNote = false, offBy = null, nearTarget = null, spanish = false;
+  if (!ok && accentMode !== "strict" && (matched = accepted.find((a) => bare(a) === bare(value)) || null)) { ok = true; accentNote = accentMode === "remind"; }
+  if (!ok && norm(value)) {
+    spanish = SPANISH.has(bare(value));
+    let best = 99;
+    for (const a of accepted) { const d = lettersOff(cmp(a), cmp(value)); if (d <= (cmp(a).length <= 3 ? 1 : 2) && d < best) { best = d; nearTarget = a; } }
+    if (best <= 2) offBy = best;
+  }
+  return { ok, matched, accentNote, offBy, nearTarget, spanish };
+}
+function answerTyped(value, gaveUp = false) {
+  if (Play.answered) return;
+  const s = Play.cur;
+  if (!gaveUp && !norm(value)) { $("#answer")?.focus(); return; }
+  const r = gaveUp ? { ok: false, matched: null, accentNote: false, offBy: null, nearTarget: null, spanish: false } : checkSlot(value, slotsOf(s)[0]);
+  // A Spanish word, or a near miss (1 letter off on short words, up to 2 on longer ones): one more try. Not for a near miss
+  // when the hint offers a choice (um / uma): one letter is the whole question there.
+  const choice = /\s\/\s/.test(s.hint || "");
+  if (!gaveUp && !r.ok && Play.tries === 0 && (r.spanish || (r.offBy && !choice))) {
+    recordAnswer(Object.assign({ id: s.id, a: value.trim(), ok: 0, k: r.spanish ? "spanish" : "near", m: "type" }, r.offBy ? { off: r.offBy } : {}));
+    Play.tries++;
+    const toAlt = r.nearTarget && norm(r.nearTarget) !== norm(s.cloze);
+    const title = r.spanish ? "That's Spanish!" : `So close${toAlt ? " to one of the right answers" : ""}: ${r.offBy} letter${r.offBy > 1 ? "s" : ""} off`;
+    Play.els.fb.replaceChildren(h("div", { class: "fb near" }, h("div", { class: "lbl" }, title), h("div", {}, r.spanish ? "What's the Portuguese? Try again." : "Fix it and check again.")));
+    const inp = $("#answer"); if (inp) { inp.focus(); inp.select(); }
+    return;
+  }
+  finish(r.ok, { typed: gaveUp ? "" : value.trim(), matched: r.matched, accentNote: r.accentNote, offBy: r.offBy, nearTarget: r.nearTarget, gaveUp, secondTry: Play.tries > 0, canOverride: !r.ok && !gaveUp });
+}
+/* Two blanks: both must be right. A Spanish word or a near miss in the wrong one(s) gets one more try, like one blank. */
+function answerTwo(v1, v2, gaveUp = false) {
+  if (Play.answered) return;
+  const s = Play.cur, [A, B] = slotsOf(s);
+  if (!gaveUp && (!norm(v1) || !norm(v2))) { (norm(v1) ? $("#answer2") : $("#answer"))?.focus(); return; }
+  const r = gaveUp ? null : [checkSlot(v1, A), checkSlot(v2, B)];
+  const typed = gaveUp ? "" : `${v1.trim()} / ${v2.trim()}`;
+  if (r && !(r[0].ok && r[1].ok) && Play.tries === 0 && r.filter((x) => !x.ok).every((x) => x.spanish || x.offBy)) {
+    const spanish = r.some((x) => x.spanish);
+    recordAnswer({ id: s.id, a: typed, ok: 0, k: spanish ? "spanish" : "near", m: "type" });
+    Play.tries++;
+    const which = !r[0].ok && !r[1].ok ? "Fix both and check again." : !r[0].ok ? "Fix the first one and check again." : "Fix the second one and check again.";
+    Play.els.fb.replaceChildren(h("div", { class: "fb near" }, h("div", { class: "lbl" }, spanish ? "That's Spanish!" : "So close!"), h("div", {}, which)));
+    const inp = r[0].ok ? $("#answer2") : $("#answer"); if (inp) { inp.focus(); inp.select(); }
+    return;
+  }
+  const ok = !!r && r[0].ok && r[1].ok;
+  finish(ok, { typed, parts: r, gaveUp, secondTry: Play.tries > 0, canOverride: !ok && !gaveUp, accentNote: ok && (r[0].accentNote || r[1].accentNote) });
+}
+/* A whole sentence: right when its words match one of the accepted sentences (see trMatch). A Spanish word (or the false
+   friend the Spanish prompt sets up), or 2 letters off in all, gets one more try. */
+function answerSentence(value, gaveUp = false) {
+  if (Play.answered) return;
+  const s = Play.cur, accepted = slotsOf(s)[0];
+  if (!gaveUp && !norm(value)) { $("#answer")?.focus(); return; }
+  const matched = gaveUp ? null : accepted.find((a) => trMatch(value, a)) || null, ok = !!matched;
+  const squash = (x) => trWords(x).join("");
+  if (!ok && !gaveUp && Play.tries === 0) {
+    const trap = trapWords(s, value), near = Math.min(...accepted.map((a) => lettersOff(squash(a), squash(value))));
+    if (trap.length || near <= 2) {
+      recordAnswer(Object.assign({ id: s.id, a: value.trim(), ok: 0, k: trap.length ? "spanish" : "near", m: "type" }, near <= 2 ? { off: near } : {}));
+      Play.tries++;
+      Play.els.fb.replaceChildren(h("div", { class: "fb near" },
+        h("div", { class: "lbl" }, trap.length ? "Careful: Spanish!" : `So close: ${near} letter${near > 1 ? "s" : ""} off`),
+        h("div", {}, trap.length ? h("span", {}, h("b", {}, trap[0]), " is the Spanish trap here. What's the Portuguese? Try again.") : "Fix it and check again.")));
+      const inp = $("#answer"); if (inp) inp.focus();
+      return;
+    }
+  }
+  const accentNote = ok && (S.set.accents || "ignore") !== "ignore" && norm(value).replace(/ /g, "") !== norm(matched).replace(/ /g, "") && bare(value).replace(/ /g, "") === bare(matched).replace(/ /g, "");
+  finish(ok, { typed: gaveUp ? "" : value.trim(), matched, gaveUp, secondTry: Play.tries > 0, canOverride: !ok && !gaveUp, accentNote });
+}
+/* Your sentence against the closest right one, word by word: the words that differ are marked. */
+function trDiff(typed, answer) {
+  const key = (w) => { const b = bare(w); return TR_SAME[b] || b; };
+  const u = typed.split(/\s+/).filter(Boolean), a = answer.split(/\s+/).filter(Boolean), ku = u.map(key), ka = a.map(key);
+  const L = Array.from({ length: ku.length + 1 }, () => new Array(ka.length + 1).fill(0));
+  for (let i = ku.length - 1; i >= 0; i--) for (let j = ka.length - 1; j >= 0; j--) L[i][j] = ku[i] === ka[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const keepU = new Set(), keepA = new Set(); let i = 0, j = 0;
+  while (i < ku.length && j < ka.length) { if (ku[i] === ka[j]) { keepU.add(i); keepA.add(j); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+  return { same: L[0][0], u: u.map((w, k) => [w, keepU.has(k)]), a: a.map((w, k) => [w, keepA.has(k)]) };
 }
 function answerChoice(o, grid) {
   if (Play.answered) return;
@@ -1487,23 +1996,43 @@ function finish(ok, info) {
   const item = Play.queue[Play.idx], s = Play.cur, firstAttempt = !item.retry, firstSight = !info.secondTry;
   const graded = firstAttempt && !item.again;     // a second look the same day doesn't move the schedule
   const before = { card: S.c[s.id] ? S.c[s.id].slice() : null, log: (S.log[dayKey(today())] || [0, 0, 0]).slice() };
+  // First sight: never shown before in any form. Concept topics are judged on these (topicStats).
+  const fresh = firstAttempt && !item.again && !baseSeen(s);
   const res = graded ? grade(s.id, ok, firstSight) : null;
   if (firstAttempt) Play.results.push({ id: s.id, ok, tries: 1 });
   else { const r = Play.results.find((x) => x.id === s.id); if (r) r.tries++; }
   Play.outcomes[Play.idx] = ok;
   const rec = recordAnswer(Object.assign({ id: s.id, a: info.picked !== undefined ? info.picked : info.typed || "", ok: ok ? 1 : 0, k: !firstAttempt ? "retry" : item.again ? "again" : "first", m: info.picked !== undefined ? "choice" : "type" },
-    info.offBy ? { off: info.offBy } : {}, info.gaveUp ? { dk: 1 } : {}));
+    info.offBy ? { off: info.offBy } : {}, info.gaveUp ? { dk: 1 } : {}, firstAttempt && !item.again ? { fs: fresh ? 1 : 0 } : {}));
   let requeued = null;   // reassigned when you mark it mastered by hand
   if (!ok) { requeued = { id: s.id, retry: true }; Play.queue.push(requeued); }
-  const { q, sentence, controls, fb, en, word, pre, post, fillMeta, ruleEl } = Play.els;
-  en.classList.remove("hidden");
+  const { q, sentence, controls, fb, en, word, pre, post, fillMeta, ruleEl, trBox, parts3 } = Play.els;
+  en?.classList.remove("hidden");
   if (ruleEl) ruleEl.style.visibility = "";
   // Right with one of the other accepted answers: show that one in the sentence (in the sentence's capitalisation).
-  const usedAlt = ok && info.matched && norm(info.matched) !== norm(s.cloze);
-  const shown = usedAlt ? (/^\p{Lu}/u.test(word) ? info.matched[0].toUpperCase() + info.matched.slice(1) : info.matched) : word;
-  sentence.replaceChildren(pre, h("span", { class: "filled " + (ok ? "ok" : "no") }, shown), post);
-  if (!ok && info.typed) sentence.append(" ", h("span", { class: "yours" }, info.typed));
-  if (answerMode() === "type") { controls.replaceChildren(); controls.hidden = true; }
+  const caseLike = (model, x) => (/^\p{Lu}/u.test(model) ? x[0].toUpperCase() + x.slice(1) : x);
+  const usedAlt = ok && !s.t?.match(/^(two|tr)$/) && info.matched && norm(info.matched) !== norm(s.cloze);
+  const shown = usedAlt ? caseLike(word, info.matched) : word;
+  if (s.t === "two") {
+    // Each blank green or red on its own; a right one shows the answer you used.
+    const [a1, w1, a2, w2, a3] = parts3;
+    const slot = (i, w) => { const r = info.parts && info.parts[i], good = !!(r && r.ok); return h("span", { class: "filled " + (good ? "ok" : "no") }, good && r.matched && norm(r.matched) !== norm(w) ? caseLike(w, r.matched) : w); };
+    sentence.replaceChildren(a1, slot(0, w1), a2, slot(1, w2), a3);
+    if (!ok && info.typed) sentence.append(" ", h("span", { class: "yours" }, info.typed));
+  } else if (s.t === "tr") {
+    // Under the prompt: the right sentence (yours if it was another right one), the point of it in bold, and what you typed
+    // with the words that differ marked.
+    const answer = ok && info.matched ? info.matched : s.pt;
+    const focus = new Set((s.focus || []).map(bare));
+    const ansEl = h("div", { class: "sentence tr-ans", lang: "pt-BR" }, ...answer.split(/(\s+)/).map((w) => (focus.has(bare(w)) ? h("b", { class: "focus" }, w) : w)));
+    const mine = !ok && info.typed ? trDiff(info.typed, s.pt) : null;
+    trBox.replaceChildren(h("div", { class: "filled-line " + (ok ? "ok" : "no") }, ansEl),
+      mine ? h("div", { class: "tr-yours" }, h("span", { class: "note" }, "Yours: "), ...mine.u.flatMap(([w, same]) => [same ? w : h("span", { class: "x" }, w), " "])) : null);
+  } else {
+    sentence.replaceChildren(pre, h("span", { class: "filled " + (ok ? "ok" : "no") }, shown), post);
+    if (!ok && info.typed) sentence.append(" ", h("span", { class: "yours" }, info.typed));
+  }
+  if (answerMode() === "type" || s.t) { controls.replaceChildren(); controls.hidden = true; }
   fillMeta();
   const nextInfo = (r, good) => {
     const back = (d) => whenText(d - today());
@@ -1525,7 +2054,9 @@ function finish(ok, info) {
   // Your own call on this sentence, like Clozemaster: not mastered, mastered, or when it comes back.
   const chipNot = h("button", { class: "chip-btn", type: "button" }, "↺ Not mastered");
   const chipYes = h("button", { class: "chip-btn", type: "button" }, "✓ Mastered");
-  const whenSel = h("select", { class: "chip-sel", "aria-label": "When it comes back" }, SCHED_CHOICES.map(([label, d]) => h("option", { value: String(d) }, label)));
+  // When it comes back; the last choice sends it to the back of the line (after every sentence you haven't seen yet).
+  const whenSel = h("select", { class: "chip-sel", "aria-label": "When it comes back" }, SCHED_CHOICES.map(([label, d]) => h("option", { value: String(d) }, label)),
+    h("option", { value: "back" }, "Back of the line (after all the others)"));
   const paintSched = () => { const c = S.c[s.id]; chipNot.classList.toggle("on", !!c && c[0] === 0); chipYes.classList.toggle("on", !!c && c[0] === 4); };
   const setMine = (m, days, msg) => {
     setByHand(s.id, m, days);
@@ -1539,6 +2070,7 @@ function finish(ok, info) {
   chipYes.addEventListener("click", () => { whenSel.value = ""; const d = gapFor(s.id, "checkup"); setMine(4, d, `Set to mastered. Back ${whenText(d)} for a check-up.`); });
   whenSel.addEventListener("change", () => {
     if (whenSel.value === "") return;
+    if (whenSel.value === "back") { sendToBack(s.id); return; }
     const d = whenSel.value === "never" ? "never" : +whenSel.value, c = S.c[s.id];
     setMine(d === "never" ? 4 : c ? c[0] : 0, d, d === "never" ? "It won't come back (counted as known). Settings can bring it back." : `Next review ${whenText(d)}.`);
   });
@@ -1557,15 +2089,22 @@ function finish(ok, info) {
   q.querySelector('[aria-label="Listen slowly"]')?.addEventListener("click", () => say(s.pt, true));
   // The result panel, pinned to the bottom of the screen: result, the answer, timing, Explain and Next.
   const lbl = h("div", { class: "lbl" }, ok ? (info.accentNote ? "Certo! Watch the accents" : info.secondTry ? "Certo, on the second try!" : "Certo!") : "Errado");
-  const answerLine = !ok ? h("div", {}, "The answer: ", h("b", { class: "pt" }, s.cloze), s.alts?.length ? h("span", { class: "note" }, " (also: " + s.alts.join(", ") + ")") : null) : null;
+  const multi = s.t === "two" || s.t === "tr";
+  const answerLine = !ok ? (s.t === "two" ? h("div", {}, "The answers: ", h("b", { class: "pt" }, s.cloze), " · ", h("b", { class: "pt" }, s.cloze2),
+      (s.alts || []).length || (s.alts2 || []).length ? h("span", { class: "note" }, ` (also: ${[...(s.alts || []), ...(s.alts2 || [])].join(", ")})`) : null)
+    : s.t === "tr" ? (s.alts?.length ? h("div", { class: "note" }, "Also right: " + s.alts.slice(0, 2).join(" · ")) : null)
+    : h("div", {}, "The answer: ", h("b", { class: "pt" }, s.cloze), s.alts?.length ? h("span", { class: "note" }, " (also: " + s.alts.join(", ") + ")") : null)) : null;
+  // Wrong: what kind of mistake it was (the same kinds your stats count).
+  const kind = !ok && !info.gaveUp ? mistakeKind(s, { a: info.typed, dk: info.gaveUp }) : null;
+  const kindLine = kind && kind !== "other" ? h("div", { class: "kind-line" }, MISTAKE_KINDS[kind]) : null;
   // Right: which answer counted, and what else works here.
-  const others = [s.cloze, ...(s.alts || [])].filter((a) => norm(a) !== norm(info.matched || s.cloze));
-  const altLine = !ok ? null : usedAlt
+  const others = multi ? [] : [s.cloze, ...(s.alts || [])].filter((a) => norm(a) !== norm(info.matched || s.cloze));
+  const altLine = !ok || multi ? null : usedAlt
     ? h("div", {}, h("b", { class: "pt" }, shown), " works here. The sentence uses ", h("b", { class: "pt" }, word),
         others.length > 1 ? h("span", { class: "note" }, " (also right: " + others.filter((a) => norm(a) !== norm(s.cloze)).join(", ") + ")") : null, ".")
     : others.length ? h("div", { class: "note" }, "Also right here: " + others.join(", ") + ".") : null;
   // A missing (or extra) accent that turns it into another word: say what each spelling means. Still counted right.
-  const pairNote = ok ? accentPairNote(info.typed, info.matched) : null;
+  const pairNote = ok && !multi ? accentPairNote(info.typed, info.matched) : null;
   const accentLine = pairNote ? h("div", {}, "Watch the accent: ", h("b", { class: "pt" }, pairNote[0][0]), ` means ${pairNote[0][1]}, `, h("b", { class: "pt" }, pairNote[1][0]), ` means ${pairNote[1][1]}.`) : null;
   const nearLine = !ok && info.offBy && info.nearTarget ? h("div", { class: "note" }, `You were ${info.offBy} letter${info.offBy > 1 ? "s" : ""} off `, h("b", { class: "pt" }, info.nearTarget),
     norm(info.nearTarget) !== norm(s.cloze) ? ", which also works here." : ".") : null;
@@ -1581,8 +2120,8 @@ function finish(ok, info) {
       r2 = grade(s.id, true, firstSight);
     }
     if (firstAttempt) Play.results[Play.results.length - 1].ok = true;
-    sentence.querySelector(".filled").className = "filled ok"; sentence.querySelector(".yours")?.remove();
-    sheet.className = "sheet good"; lbl.textContent = "Counted as right"; answerLine?.remove(); nearLine?.remove();
+    q.querySelectorAll(".filled.no, .filled-line.no").forEach((x) => x.classList.replace("no", "ok")); q.querySelector(".yours")?.remove(); q.querySelector(".tr-yours")?.remove();
+    sheet.className = "sheet good"; lbl.textContent = "Counted as right"; answerLine?.remove(); nearLine?.remove(); kindLine?.remove();
     infoEl.textContent = nextInfo(r2, true); nextBtn.textContent = nextLabel();
     e.currentTarget.remove(); fillMeta(); renderPill();
     playSfx(r2 && r2.m === 4 && (!before.card || before.card[0] < 4) ? "mastered" : "right");
@@ -1607,7 +2146,7 @@ function finish(ok, info) {
     if (open) requestAnimationFrame(() => { const r = panel.getBoundingClientRect(), limit = innerHeight - sheet.offsetHeight - 12, want = Math.min(r.height, 220); if (r.top + want > limit) window.scrollBy({ top: r.top + want - limit, behavior: "smooth" }); });
   });
   const sheet = h("div", { class: "sheet " + (ok ? "good" : "bad"), role: "region", "aria-label": "Result" },
-    h("div", { class: "sheet-in" }, lbl, answerLine, altLine, accentLine, nearLine, infoEl, schedRow, override, h("div", { class: "sheet-btns" }, explainBtn, nextBtn)));
+    h("div", { class: "sheet-in" }, lbl, kindLine, answerLine, altLine, accentLine, nearLine, infoEl, schedRow, override, h("div", { class: "sheet-btns" }, explainBtn, nextBtn)));
   showPanel();
   $("#view").append(sheet);
   Play.ro = new ResizeObserver(() => $("#view").style.setProperty("--sheet-h", sheet.offsetHeight + "px"));
@@ -1624,20 +2163,26 @@ function finish(ok, info) {
 function askClaudePrompt(s, info, ok) {
   const plain = (t) => String(t || "").replace(/\*\*|\*|__/g, "");
   const yours = info.picked !== undefined ? info.picked : info.typed;
+  const task = s.t === "tr" ? [s.from === "es" ? `I had to say this Spanish sentence in Portuguese: ${s.es}` : `I had to say this in Portuguese: ${s.en}`, `Expected: ${s.pt}${s.alts && s.alts.length ? ` (also accepted: ${s.alts.join(" | ")})` : ""}`]
+    : s.t === "two" ? ["two blanks", `Portuguese: ${s.pt}`, `English: ${s.en}`, `Missing words: ${s.cloze} and ${s.cloze2}${s.hint || s.hint2 ? ` (hints shown: ${s.hint || "none"} / ${s.hint2 || "none"})` : ""}`]
+    : s.t === "tf" ? [`I had to change "${s.from}" (${s.ask})`, `Into: ${s.pt}`, `English: ${s.en}`, `The word to type: ${s.cloze}`]
+    : s.t === "wd" ? [`I had to give the Portuguese verb for "${s.en}"`, `Answer: ${s.cloze}`]
+    : s.t === "cj" ? [`I had to conjugate ${s.w.root} (${s.w.meaning}), ${s.w.tense}, for: ${s.pt.replace(s.cloze, "___")}`, `Answer: ${s.cloze}`]
+    : ["fill-in-the-blank", `Portuguese: ${s.pt}`, `English: ${s.en}`, `Missing word: ${s.cloze}${s.alts && s.alts.length ? ` (also accepted: ${s.alts.join(", ")})` : ""}`];
+  const kindOf = task[0] === "two blanks" || task[0] === "fill-in-the-blank" ? task.shift() : "exercise";
   return [
     "I'm learning Brazilian Portuguese: English is my first language and I speak Spanish by ear. I want casual, everyday Brazilian Portuguese.",
-    "In my sentence app I just did this fill-in-the-blank:",
+    `In my sentence app I just did this ${kindOf}:`,
     "",
-    `Portuguese: ${s.pt}`,
-    `English: ${s.en}`,
-    `Missing word: ${s.cloze}${s.alts && s.alts.length ? ` (also accepted: ${s.alts.join(", ")})` : ""}`,
-    ok ? `I got it right${yours && norm(yours) !== norm(s.cloze) ? ` with "${yours}"` : ""}.` : info.gaveUp ? "I didn't know it." : `I answered "${yours}", which was wrong.`,
+    ...task,
+    ok ? `I got it right${yours && !(s.t === "two" || s.t === "tr") && norm(yours) !== norm(s.cloze) ? ` with "${yours}"` : yours && (s.t === "tr") ? ` with "${yours}"` : ""}.` : info.gaveUp ? "I didn't know it." : `I answered "${yours}", which was wrong.`,
     s.w ? `Word: ${s.w.root} (${s.w.pos}), ${plain(s.w.form)}` : null,
     s.why ? `The app's explanation: ${plain(s.why)}` : null,
     s.tip ? `Tip: ${plain(s.tip)}` : null,
     s.sp ? `Spanish → Portuguese rule: ${ruleText(s, true)}` : null,
     "",
-    "Explain this more: why this word and this form here, and give me a few more everyday examples. Keep it short and casual. I'll ask follow-up questions.",
+    s.t === "tr" ? "Explain what I got wrong (or whether my version also works), why Portuguese says it this way, especially where Spanish would say it differently, and give me a few more everyday examples. Keep it short and casual. I'll ask follow-up questions."
+      : "Explain this more: why this word and this form here, and give me a few more everyday examples. Keep it short and casual. I'll ask follow-up questions.",
   ].filter((x) => x !== null).join("\n");
 }
 function askClaude(prompt, rec) {
@@ -1661,6 +2206,15 @@ function wordCard(s) {
   }
   return card;
 }
+/* The sentence with what you had to produce in bold (both blanks, or a translation's key words); a word card shows its meaning. */
+function markedHTML(s) {
+  if (s.t === "wd") return `<b class="pt">${esc(s.cloze)}</b> = ${esc(s.en)}`;
+  if (!s.t || s.t === "tf" || s.t === "cj") { const [a, b, c] = splitSentence(s.pt, s.cloze, s.nth || 0); return `${esc(a)}<b class="pt">${esc(b)}</b>${esc(c)}`; }
+  const words = s.t === "two" ? [s.cloze, s.cloze2] : s.focus || [];
+  let out = esc(s.pt);
+  for (const w of words) out = out.replace(new RegExp(`(^|[^\\p{L}])(${esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})(?![\\p{L}])`, "iu"), '$1<b class="pt">$2</b>');
+  return out;
+}
 function nextQuestion() {
   if (Play.idx + 1 < Play.queue.length) { Play.idx++; renderQuestion(); window.scrollTo(0, 0); }
   else renderSummary();
@@ -1672,12 +2226,17 @@ function renderSummary() {
   const right = Play.results.filter((r) => r.ok).length;
   const due = toReview(), nl = Math.min(newLeftToday(), newPool().length), starMode = Play.only === "star";
   const lessonN = /^lesson:\d+$/.test(Play.only || "") ? +Play.only.slice(7) : 0;
+  const topicId = /^topic:/.test(Play.only || "") ? Play.only.slice(6) : "", planMode = Play.only === "plan";
+  const tx = topicId && TOPIC[topicId] ? topicState(topicId) : null;
   $("#view").replaceChildren(
-    h("section", { class: "card today" }, h("div", { class: "eyebrow" }, starMode ? "Important sentences · round done" : lessonN ? `Day ${lessonN} sentences · round done` : "Round done"),
+    h("section", { class: "card today" }, h("div", { class: "eyebrow" }, starMode ? "Important sentences · round done" : lessonN ? `Day ${lessonN} sentences · round done` : topicId ? `${TOPIC[topicId] ? TOPIC[topicId].name : "Topic"} · round done` : planMode ? "Focus topics · round done" : "Round done"),
       h("h1", {}, right === Play.results.length ? "Perfeito!" : right >= Play.results.length * 0.7 ? "Muito bem!" : "Bora de novo!"),
       h("div", { class: "counts" }, h("div", {}, h("b", {}, `${right}/${Play.results.length}`), h("span", {}, "right first try")), h("div", {}, h("b", {}, pctText(masteryPct())), h("span", {}, "total mastery")), h("div", {}, h("b", {}, due + nl), h("span", {}, "left today"))),
-      h("ul", { class: "sum-list" }, Play.results.map((r) => { const s = BYID[r.id]; return h("li", {}, h("span", { class: "m " + (r.ok ? "ok" : "no") }, r.ok ? "✓" : "✗"), h("span", { html: (r.ok ? "" : `<span class="note">got it on try ${r.tries} · </span>`) + esc(s.pt).replace(new RegExp(`(^|[^\\p{L}])(${s.cloze.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})(?![\\p{L}])`, "iu"), '$1<b class="pt">$2</b>') })); })),
-      starMode ? (starredIds().length ? h("button", { class: "btn primary big", type: "button", onclick: startRound }, "Practice the important ones again") : null)
+      h("ul", { class: "sum-list" }, Play.results.map((r) => { const s = BYID[r.id]; return h("li", {}, h("span", { class: "m " + (r.ok ? "ok" : "no") }, r.ok ? "✓" : "✗"), h("span", { html: (r.ok ? "" : `<span class="note">got it on try ${r.tries} · </span>`) + markedHTML(s) })); })),
+      tx ? h("div", { style: "display:grid;gap:10px" }, h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap" }, h("span", { class: "note" }, topicLine(tx)), stateChip(tx.state)), topicMeter(tx.progress, tx.state),
+          h("button", { class: "btn primary big", type: "button", onclick: startRound }, "More of this topic"), h("a", { class: "btn", href: "#topics" }, "All topics"))
+      : planMode ? h("button", { class: "btn primary big", type: "button", onclick: startRound }, "More from my focus topics")
+      : starMode ? (starredIds().length ? h("button", { class: "btn primary big", type: "button", onclick: startRound }, "Practice the important ones again") : null)
         : lessonN ? h("div", { style: "display:grid;gap:10px" }, h("button", { class: "btn primary big", type: "button", onclick: startRound }, `More from Day ${lessonN}`), h("a", { class: "btn", href: "#lesson-" + lessonN }, `Back to Day ${lessonN}`))
         : due + nl ? h("button", { class: "btn primary big", type: "button", onclick: startRound }, "Next round") : h("p", { class: "note", style: "margin:0" }, "That's everything for today. Come back tomorrow for your reviews."),
       h("a", { class: "btn", href: "#home" }, "See my stats")));
@@ -1688,6 +2247,251 @@ document.addEventListener("keydown", (e) => {
   if (Play.answered && e.key === "Enter" && !e.target.closest?.("button, a, summary, input, select")) { e.preventDefault(); nextQuestion(); return; }
   if (!Play.answered && answerMode() === "choice" && /^[1-4]$/.test(e.key)) { const b = document.querySelector(`.choices button[data-k="${e.key}"]`); b && b.click(); }
 });
+
+/* ---------- topics: what you're learning, how close each is to mastered, and the plan Claude writes ---------- */
+/* topics.json: families (groups) of topics; each sentence has g = the topics its blank tests (src/add-topics.mjs). Word cards
+   and person drills (generatedItems) have theirs too. */
+let GEN = [], TOPICS = null, TOPIC = {}, topicsLoading = null, TOPIC_ITEMS = null, BASES = {};
+/* Seen before, in any form: this sentence, or another question made from it (a re-asked sentence and its original). */
+const baseSeen = (s) => (BASES[s.src || s.id] || []).some((id) => !!S.c[id]);
+function loadTopics() {
+  if (TOPICS) return Promise.resolve(TOPICS);
+  if (!topicsLoading) topicsLoading = fetch("topics.json", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((j) => { TOPICS = j; for (const t of j.topics) TOPIC[t.id] = t; return j; }).catch((e) => { topicsLoading = null; throw e; });
+  return topicsLoading;
+}
+function topicItems(id) {
+  if (!TOPIC_ITEMS) { TOPIC_ITEMS = {}; for (const s of [...SENT, ...GEN]) for (const g of s.g || []) (TOPIC_ITEMS[g] = TOPIC_ITEMS[g] || []).push(s); }
+  return TOPIC_ITEMS[id] || [];
+}
+const topicState = (id, bases = seenBases(S.c)) => topicStatus(TOPIC[id], topicItems(id), S.c, myTopicStats()[id], bases);
+function allTopicStates() {
+  if (!TOPICS) return [];
+  const bases = seenBases(S.c);
+  return TOPICS.topics.filter((t) => topicItems(t.id).length).map((t) => Object.assign({ t }, topicState(t.id, bases)));
+}
+const verbOf = (s) => (s && s.w && s.w.pos === "verb" ? String(s.w.root || "").toLowerCase() : "");
+/* Verbs you've met: a word card or any sentence or drill with that verb. */
+function knownVerbs() { const set = new Set(); for (const id in S.c) { const v = verbOf(BYID[id]); if (v) set.add(v); } return set; }
+/* A new sentence whose blank is a verb you haven't met gets the verb's word card just before it (comer, then "Ela come…"),
+   up to 3 a round. */
+const WORD_CARDS_PER_ROUND = 3;
+function withWordCards(ids) {
+  const out = [], known = knownVerbs(); let n = 0;
+  for (const id of ids) {
+    const s = BYID[id], v = verbOf(s), card = v && BYID["w." + v];
+    if (n < WORD_CARDS_PER_ROUND && card && !S.c[card.id] && !known.has(v) && !out.includes(card.id) && bare(s.cloze) !== bare(v) && !isBack(card.id)) { out.push(card.id); known.add(v); n++; }
+    out.push(id);
+  }
+  return out;
+}
+/* Person drills for verbs you've met, in tenses you've met: the person you're weakest at first, then another person,
+   never two of the same verb. */
+function drillPool(limit) {
+  const known = knownVerbs(); if (!known.size || limit <= 0) return [];
+  const tenses = new Set(["present"]); for (const id in S.c) { const s = BYID[id]; if (s && s.w && s.w.tense) tenses.add(String(s.w.tense).toLowerCase()); }
+  // The persons, weakest first: right first time on new ones (0.7 until there are 5 to go on).
+  const bases = seenBases(S.c), ranks = {}; for (const p of ["me", "you", "someone", "us", "group"]) { const x = topicState(p, bases); ranks[p] = x.tried >= 5 ? x.rate : 0.7; }
+  const rank = (p) => ranks[p] ?? 0.7;
+  const cands = GEN.filter((s) => s.t === "cj" && !S.c[s.id] && !isBack(s.id) && known.has(s.w.root) && tenses.has(s.w.tense))
+    .sort((a, b) => rank(a.g[0]) - rank(b.g[0]) || ((ORDER[a.id] * 7919) % 1009) - ((ORDER[b.id] * 7919) % 1009));
+  const out = [], verbs = new Set(), persons = new Set();
+  for (const pass of [0, 1]) for (const s of cands) {
+    if (out.length >= limit) break;
+    if (verbs.has(s.w.root) || out.includes(s.id) || (pass === 0 && persons.has(s.g[0]))) continue;
+    out.push(s.id); verbs.add(s.w.root); persons.add(s.g[0]);
+  }
+  return out;
+}
+/* The topics new sentences lean towards: the plan's focus and anything you're struggling with (up to 3, weakest first). */
+function focusTopics() {
+  const f = new Set(((Plan.data && Plan.data.focus) || []).filter((id) => !TOPICS || TOPIC[id]));
+  for (const x of allTopicStates().filter((x) => x.state === "weak").sort((a, b) => a.level - b.level).slice(0, 3)) f.add(x.t.id);
+  return [...f];
+}
+/* Extra practice in a normal round: a new question (never seen in any form) from a concept you're focusing on, and a person
+   drill for the person you're weakest at. With no focus, two person drills. */
+function practicePool(limit) {
+  if (limit <= 0) return [];
+  const out = [], bases = seenBases(S.c), known = knownVerbs();
+  for (const id of focusTopics().filter((id) => TOPIC[id] && TOPIC[id].kind !== "words")) {
+    if (out.length >= limit - 1) break;
+    const s = topicItems(id).find((x) => x.gen && x.t !== "wd" && !S.c[x.id] && !isBack(x.id) && !bases.has(x.src || x.id) && (x.t !== "cj" || known.has(x.w.root)));
+    if (s && !out.includes(s.id)) out.push(s.id);
+  }
+  for (const id of drillPool(limit - out.length)) if (!out.includes(id)) out.push(id);
+  return out.slice(0, limit);
+}
+/* Mix focus-topic sentences into the new ones: about one in three (the plan can change the share). Within the focus, the
+   exercises made for a topic (two blanks, translations, changes) come first. */
+function mixFocus(list, focus) {
+  if (!focus.length) return list;
+  const fs = new Set(focus), share = Math.min(0.6, Math.max(0.1, (Plan.data && Plan.data.focusShare) || 0.34)), every = Math.max(2, Math.round(1 / share));
+  const inF = list.filter((s) => (s.g || []).some((g) => fs.has(g))).sort((a, b) => (b.t ? 1 : 0) - (a.t ? 1 : 0) || ORDER[a.id] - ORDER[b.id]);
+  const other = list.filter((s) => !(s.g || []).some((g) => fs.has(g)));
+  const out = []; let i = 0, j = 0;
+  while (i < inF.length || j < other.length) { if ((out.length % every === 0 && i < inF.length) || j >= other.length) out.push(inF[i++]); else out.push(other[j++]); }
+  return out;
+}
+/* A round of one topic.
+   - A concept: mostly new ones (never seen in any form: that's what it's judged on), up to 3 places for ones that are due
+     or that you missed, then anything else.
+   - Words: due and missed ones first, taking turns with new ones, then the ones still being learned.
+   New ones: sentences and drills taking turns, the exercises made for the topic first, then verbs you know, one drill per verb. */
+function topicRoundIds(id, n = 10) {
+  const t = today(), words = !!(TOPIC[id] && TOPIC[id].kind === "words"), bases = seenBases(S.c), known = knownVerbs();
+  const items = topicItems(id).filter((s) => !isBack(s.id)), c = (s) => S.c[s.id];
+  const due = items.filter((s) => c(s) && c(s)[1] <= t).sort((a, b) => c(a)[1] - c(b)[1]);
+  const missed = items.filter((s) => c(s) && c(s)[0] === 0 && c(s)[1] > t);
+  const byKnown = (a, b) => (b.t && b.t !== "cj" ? 1 : 0) - (a.t && a.t !== "cj" ? 1 : 0) || (known.has(verbOf(b)) ? 1 : 0) - (known.has(verbOf(a)) ? 1 : 0) || ORDER[a.id] - ORDER[b.id];
+  const turns = (list) => {
+    const a = list.filter((s) => s.t !== "cj").sort(byKnown), b = list.filter((s) => s.t === "cj").sort(byKnown).filter((s, i, all) => all.findIndex((x) => x.w.root === s.w.root) === i), out = [];
+    for (let i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) out.push(a[i]); if (b[i]) out.push(b[i]); }
+    return out;
+  };
+  const unseen = items.filter((s) => !c(s)), fresh = turns(unseen.filter((s) => !bases.has(s.src || s.id))), reused = turns(unseen.filter((s) => bases.has(s.src || s.id)));
+  const learning = items.filter((s) => c(s) && c(s)[0] > 0 && c(s)[0] < 4 && c(s)[1] > t).sort((a, b) => c(a)[0] - c(b)[0]);
+  const mastered = items.filter((s) => c(s) && c(s)[0] === 4 && c(s)[1] > t && c(s)[1] < NEVER_DAY).sort((a, b) => c(a)[1] - c(b)[1]);
+  const out = [], verbs = new Set(), back = [...due, ...missed];
+  const mixed = []; for (let i = 0; i < Math.max(missed.length, fresh.length); i++) { if (fresh[i]) mixed.push(fresh[i]); if (missed[i]) mixed.push(missed[i]); }
+  const order = words ? [...due, ...mixed, ...reused, ...learning, ...mastered]
+    : [...fresh.slice(0, n - Math.min(3, back.length)), ...back.slice(0, 3), ...fresh, ...back, ...reused, ...learning, ...mastered];
+  for (const s of order) {
+    if (out.length >= n) break;
+    if (s.t === "cj" && verbs.has(s.w.root)) continue;
+    if (s.t === "cj") verbs.add(s.w.root);
+    if (!out.includes(s.id)) out.push(s.id);
+  }
+  return out;
+}
+/* The plan's round: its focus topics in turn. */
+function planRoundIds() {
+  const focus = ((Plan.data && Plan.data.focus) || []).filter((id) => topicItems(id).length);
+  const lists = focus.map((id) => topicRoundIds(id, 10)), out = [];
+  for (let i = 0; out.length < 10 && lists.some((l) => i < l.length); i++) for (const l of lists) if (l[i] && !out.includes(l[i]) && out.length < 10) out.push(l[i]);
+  return out;
+}
+const practiceTopic = (id) => { Play.only = "topic:" + id; location.hash = "#play"; };
+
+/* ---------- the plan: written by Claude on Claude's computer (plan.json beside your answers), sent with every sync ---------- */
+const Plan = { data: null };
+try { Plan.data = JSON.parse(lsGet("mil-plan-v1") || "null"); } catch (e) { Plan.data = null; }
+function setPlan(p) {
+  if (!p || typeof p !== "object" || JSON.stringify(p) === JSON.stringify(Plan.data)) return false;
+  Plan.data = p; lsSet("mil-plan-v1", JSON.stringify(p)); return true;
+}
+function renderPlanCard() {
+  const p = Plan.data; if (!p) return null;
+  const when = p.at ? new Date(p.at).toLocaleDateString([], { month: "short", day: "numeric" }) : "";
+  const focus = (p.focus || []).filter((id) => TOPIC[id]);
+  const steps = (p.steps || []).slice(0, 8).map((st) => {
+    const done = st.lesson ? lessonDone(st.lesson) : st.topic ? topicState(st.topic).state === "strong" : false;
+    const go = st.lesson ? h("a", { class: "btn small", href: "#lesson-" + st.lesson }, "Open") : st.topic && TOPIC[st.topic] ? h("button", { class: "btn small", type: "button", onclick: () => practiceTopic(st.topic) }, "Practice") : null;
+    return h("li", { class: done ? "done" : "" }, h("span", { class: "pcheck", html: done ? ICON.check : "" }), h("span", { class: "ptxt", html: lmdInline(String(st.text || "")) }), go);
+  });
+  return h("section", { class: "card plan" },
+    h("div", { class: "eyebrow" }, `Your plan · from Claude${when ? " · " + when : ""}`),
+    p.title ? h("h2", { style: "font-size:20px" }, p.title) : null,
+    p.note ? lmdEl(String(p.note), "plan-note") : null,
+    focus.length ? h("div", { class: "plan-focus" }, h("span", { class: "note" }, "Focus:"), focus.map((id) => {
+      const x = topicState(id);
+      return h("button", { class: "tchip " + x.state, type: "button", title: `${TOPIC[id].name}: ${TOPIC_STATES[x.state]}`, onclick: () => practiceTopic(id) }, TOPIC[id].name);
+    })) : null,
+    steps.length ? h("ul", { class: "plan-steps" }, steps) : null,
+    focus.length ? h("button", { class: "btn primary", type: "button", onclick: () => { Play.only = "plan"; location.hash = "#play"; } }, "Practice my focus topics") : null,
+    h("p", { class: "note", style: "margin:0" }, (focus.length ? "About a third of your new sentences come from these topics. " : "") + (p.next ? `Claude checks your answers again around ${new Date(p.next + "T12:00:00").toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })}.` : "")));
+}
+
+/* ---------- topic stats: the headline on the home screen, and every topic under #topics ---------- */
+const pctOf = (x) => Math.round(x * 100) + "%";
+function topicMeter(progress, state) { return h("div", { class: "meter tmeter " + state, role: "img", "aria-label": `${pctOf(progress)} of the way to mastered` }, h("i", { style: `width:${Math.max(progress > 0 ? 3 : 0, progress * 100)}%` })); }
+const stateChip = (state) => h("span", { class: "tstate " + state }, TOPIC_STATES[state]);
+/* A concept: "6 of your last 10 new ones right first time · 140 new left". Words: "12 of 28 words mastered · 70% right lately". */
+function topicLine(x) {
+  if (x.words) return `${Math.floor(x.have + 1e-9)} of ${x.size} mastered${x.n ? ` · ${pctOf(x.score)} right lately` : ""}`;
+  if (!x.tried) return `${x.left} new ${x.left === 1 ? "one" : "ones"} to try`;
+  return `${x.nailed} of your last ${x.tried} new ones right first time · ${x.left} new left`;
+}
+const TOPICS_RULE = "A concept is mastered when you get 8 of your last 10 new ones right the first time you see them, on at least 2 different days. Only first sightings count: getting a sentence right again shows you remember it, not that you've got the concept. Word topics are about knowing the words: mastered when you know 90% of them.";
+function renderTopicsCard() {
+  if (!TOPICS) return h("section", { class: "card" }, h("h2", { style: "font-size:20px" }, "Topics"), h("p", { class: "note", style: "margin:0" }, "Loading your topics…"));
+  const all = allTopicStates(), count = (st) => all.filter((x) => x.state === st).length;
+  const avg = all.reduce((a, x) => a + x.progress, 0) / Math.max(1, all.length), mastered = count("strong");
+  const R = 48, C = 2 * Math.PI * R, ring = h("div", { class: "ring", role: "img", "aria-label": `Topics ${pctOf(avg)} of the way; ${mastered} of ${all.length} mastered` });
+  const sv = svgEl("svg", { viewBox: "0 0 112 112" });
+  sv.append(svgEl("circle", { cx: 56, cy: 56, r: R, fill: "none", stroke: "var(--mu)", "stroke-width": 12 }));
+  sv.append(svgEl("circle", { cx: 56, cy: 56, r: R, fill: "none", stroke: "var(--accent)", "stroke-width": 12, "stroke-linecap": avg > 0 ? "round" : "butt", "stroke-dasharray": `${C * avg} ${C}` }));
+  ring.append(sv, h("div", { class: "v" }, h("b", {}, pctOf(avg)), h("span", {}, "of topics")));
+  const fam = TOPICS.groups.map((g) => {
+    const xs = all.filter((x) => x.t.group === g.id); if (!xs.length) return null;
+    const p = xs.reduce((a, x) => a + x.progress, 0) / xs.length, m = xs.filter((x) => x.state === "strong").length, weak = xs.filter((x) => x.state === "weak").length;
+    return h("a", { class: "famrow", href: "#topics-" + g.id },
+      h("span", { class: "fname" }, g.name), topicMeter(p, "fam"),
+      h("span", { class: "fcount" }, weak ? h("span", { class: "tstate weak" }, `${weak} struggling`) : `${m}/${xs.length}`));
+  });
+  const needs = all.filter((x) => x.state === "weak").sort((a, b) => a.level - b.level).slice(0, 4);
+  const going = needs.length ? [] : all.filter((x) => x.state === "mid" || x.state === "new").sort((a, b) => (b.n1 || b.n) - (a.n1 || a.n)).slice(0, 3);
+  const rowSmall = (x) => h("li", { class: "trow-s" }, h("div", { class: "tname" }, h("b", {}, x.t.name), h("span", { class: "note" }, topicLine(x))),
+    h("button", { class: "btn small", type: "button", onclick: () => practiceTopic(x.t.id) }, "Practice"));
+  return h("section", { class: "card topics-card" },
+    h("div", { class: "mastery" }, ring, h("div", { style: "display:grid;gap:4px;min-width:0" },
+      h("h2", {}, "Your topics"),
+      h("div", { class: "note" }, `${mastered} of ${all.length} topics mastered`),
+      h("div", { class: "tcounts" }, ["weak", "mid", "new", "strong"].filter((st) => count(st)).map((st) => h("span", { class: "tstate " + st }, `${count(st)} ${TOPIC_STATES[st].toLowerCase()}`))))),
+    h("div", { class: "fams" }, fam),
+    needs.length ? h("div", { style: "display:grid;gap:6px" }, h("div", { class: "eyebrow" }, "Struggling"), h("ul", { class: "trows-s" }, needs.map(rowSmall)))
+      : going.length ? h("div", { style: "display:grid;gap:6px" }, h("div", { class: "eyebrow" }, "Getting there"), h("ul", { class: "trows-s" }, going.map(rowSmall))) : null,
+    h("a", { class: "btn", href: "#topics" }, `All ${all.length} topics`),
+    h("p", { class: "note", style: "margin:0" }, TOPICS_RULE));
+}
+function renderTopicsPage(focusGroup) {
+  const view = $("#view");
+  if (!TOPICS) { view.replaceChildren(h("p", { class: "loading" }, "Loading topics…")); loadTopics().then(() => { if (location.hash.startsWith("#topics")) renderTopicsPage(focusGroup); }).catch(() => view.replaceChildren(h("p", { class: "loading" }, "The topics didn't load. Check your connection and try again."))); return; }
+  const all = allTopicStates(), st = myTopicStats();
+  const row = (x) => {
+    const t = x.t, s = st[t.id], kinds = s ? Object.entries(s.kinds).sort((a, b) => b[1] - a[1]) : [];
+    const misses = s ? s.misses.slice(-3).reverse() : [];
+    const lessons = (t.days || []).filter((d) => d >= 1 && d <= 28);
+    return h("li", {}, h("details", { class: "trow " + x.state },
+      h("summary", {}, h("div", { class: "tname" }, h("b", {}, t.name), h("span", { class: "note" }, topicLine(x))), stateChip(x.state), topicMeter(x.progress, x.state)),
+      h("div", { class: "tbody" },
+        h("p", { class: "note", style: "margin:0" }, t.about),
+        h("p", { class: "note", style: "margin:0" }, x.words ? "Judged on knowing the words: mastered at 90%." : `Judged on first sight: ${FIRST_NEEDED} of your last ${FIRST_WINDOW} new ones right first time, on 2 days.${x.state === "mid" && x.nailed >= FIRST_NEEDED ? " Do a few more on another day to confirm it." : ""}`),
+        kinds.length ? h("div", { class: "row", style: "gap:6px" }, h("span", { class: "note" }, "Your misses here:"), kinds.map(([k, n]) => h("span", { class: "chip kchip" }, `${MISTAKE_KINDS[k]} ×${n}`))) : null,
+        misses.length ? h("ul", { class: "sum-list" }, misses.map((m) => { const q = BYID[m.id]; return q ? h("li", { style: "grid-template-columns:28px minmax(0,1fr)" }, h("span", { class: "m no" }, "✗"),
+          h("span", {}, h("span", { html: markedHTML(q) }), h("span", { class: "note" }, m.a ? ` · you put ${m.a}` : " · didn't know"))) : null; })) : null,
+        h("div", { class: "row" },
+          h("button", { class: "btn primary small", type: "button", onclick: () => practiceTopic(t.id) }, x.state === "todo" ? "Start this topic" : "Practice"),
+          lessons.length ? lessons.map((d) => h("a", { class: "btn small", href: "#lesson-" + d }, `Day ${d}`)) : null),
+        h("p", { class: "note", style: "margin:0" }, `${x.size} questions in this topic; ${x.left} you haven't seen in any form yet.`))));
+  };
+  const head = h("section", { class: "card" }, h("div", { class: "eyebrow" }, "Topics"), h("h1", { style: "font-size:28px" }, "Everything you're learning"),
+    h("p", { class: "note", style: "margin:0" }, "Tap a topic to see how it's going, what you miss, and practice it on its own."),
+    h("p", { class: "note", style: "margin:0" }, TOPICS_RULE),
+    h("div", { class: "tcounts" }, ["weak", "mid", "new", "strong", "todo"].map((s2) => { const n = all.filter((x) => x.state === s2).length; return n ? h("span", { class: "tstate " + s2 }, `${n} ${TOPIC_STATES[s2].toLowerCase()}`) : null; })));
+  const fams = TOPICS.groups.map((g) => {
+    const xs = all.filter((x) => x.t.group === g.id); if (!xs.length) return null;
+    const p = xs.reduce((a, x) => a + x.progress, 0) / xs.length;
+    return h("section", { class: "tfam", id: "fam-" + g.id }, h("div", { class: "week-head" }, h("h2", {}, g.name), h("span", { class: "note" }, `${pctOf(p)} of the way · ${xs.filter((x) => x.state === "strong").length}/${xs.length} mastered`)),
+      h("p", { class: "note", style: "margin:0" }, g.about), h("ul", { class: "trows" }, xs.map(row)));
+  });
+  view.replaceChildren(h("div", { class: "lsn" }, h("a", { class: "link-btn", href: "#home", style: "justify-self:start" }, "← Home"), head, ...fams));
+  if (focusGroup) requestAnimationFrame(() => document.getElementById("fam-" + focusGroup)?.scrollIntoView({ block: "start" }));
+}
+/* Why you miss: every wrong answer sorted by kind, with the latest of each. */
+function renderMistakesCard() {
+  const sum = mistakeSummary(allAnswers()), rows = Object.entries(sum).sort((a, b) => b[1].n - a[1].n), total = rows.reduce((a, [, x]) => a + x.n, 0);
+  if (!total) return null;
+  const max = rows[0][1].n;
+  return h("section", { class: "card" },
+    h("div", { class: "row", style: "justify-content:space-between" }, h("h2", { style: "font-size:20px" }, "Why you miss"), h("span", { class: "note" }, `${total} misses`)),
+    h("ul", { class: "kinds" }, rows.map(([k, x]) => {
+      const s = BYID[x.last.id];
+      return h("li", {}, h("div", { class: "krow" }, h("span", {}, MISTAKE_KINDS[k]), h("b", {}, x.n)), h("div", { class: "meter" }, h("i", { style: `width:${(x.n / max) * 100}%` })),
+        s ? h("div", { class: "note" }, "Latest: ", h("span", { html: markedHTML(s) }), x.last.a ? ` · you put ${x.last.a}` : "") : null);
+    })),
+    h("p", { class: "note", style: "margin:0" }, "Spanish slips count even when you fixed them on the second try."));
+}
 
 /* ---------- your sentences: search, and set any of them by hand ---------- */
 const Browse = { q: "", filter: "seen", shown: 40, open: null };
@@ -2123,14 +2927,22 @@ function route() {
   if (location.hash === "#play") startRound();
   else if (location.hash === "#sentences") { renderSentences(); window.scrollTo(0, 0); }
   else if (location.hash === "#lessons") { renderLessons(); window.scrollTo(0, 0); }
+  else if (/^#topics(-[a-z]+)?$/.test(location.hash)) { window.scrollTo(0, 0); renderTopicsPage(location.hash.slice(8)); }
   else if (/^#lesson-\d+$/.test(location.hash)) { hush(); renderLesson(+location.hash.slice(8)); window.scrollTo(0, 0); }
   else { renderHome(); window.scrollTo(0, 0); }
 }
 window.addEventListener("hashchange", route);
 
+/* Testing on this computer only (never on the published app): the state, for the browser's console. */
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) window.__mil = { get Play() { return Play; }, get S() { return S; }, BYID, get GEN() { return GEN; }, get Plan() { return Plan; }, myTopicStats, topicState, setPlan, route, practiceTopic };
+
 /* ---------- boot ---------- */
 fetch("sentences.json", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((list) => {
-  SENT = list; list.forEach((s, i) => { BYID[s.id] = s; ORDER[s.id] = i; }); route();
+  SENT = list; list.forEach((s, i) => { BYID[s.id] = s; ORDER[s.id] = i; });
+  GEN = generatedItems(list); GEN.forEach((s, i) => { BYID[s.id] = s; ORDER[s.id] = list.length + i; });
+  for (const s of [...list, ...GEN]) (BASES[s.src || s.id] = BASES[s.src || s.id] || []).push(s.id);
+  route();
+  loadTopics().then(() => { if (!location.hash || location.hash === "#home" || location.hash === "#topics") route(); }).catch(() => {});
   loadCourse().then(() => { if (!location.hash || location.hash === "#home") renderHome(); }).catch(() => {});
   if (OFFLINE_BUILD) setTimeout(() => syncNow("open"), 800);
 }).catch(() => { $("#view").replaceChildren(h("p", { class: "loading" }, "The sentences didn't load. Reload the page to try again.")); });
