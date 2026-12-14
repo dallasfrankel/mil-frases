@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="ba0157bdc5">
+<meta name="mil-version" content="5d6a44ab39">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -224,6 +224,117 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .chip-btn, .chip-sel { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; min-height: 36px; cursor: pointer; }
 .chip-btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .chip-sel { max-width: 46%; }
+/* Lessons: the 28-day course (classes are lesson-only, so they don't touch the rest of the app) */
+.lweek { display: grid; gap: 8px; }
+.week-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.week-head h2 { font-size: 18px; }
+.lrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lrow { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; color: var(--ink); text-decoration: none; }
+.lrow.done { background: var(--accent-soft); border-color: transparent; }
+.lrow.next { border: 2px solid var(--sun); padding: 9px 11px; }
+.lnum { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-family: var(--font-display); font-weight: 800; font-size: 18px; background: var(--bg); color: var(--sea); }
+.lnum.checkpoint { color: var(--sun); }
+.lnum.immersion { color: var(--accent); }
+.ltxt { display: grid; min-width: 0; }
+.ltxt b { font-size: 15px; line-height: 1.3; }
+.lstate { font-size: 12px; font-weight: 700; color: var(--sun); white-space: nowrap; }
+.ldone { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); }
+.ldone svg { width: 14px; height: 14px; }
+.lsn { display: grid; gap: 22px; min-width: 0; }
+.lsn .day-head { display: grid; gap: 8px; }
+.lsn .day-head .meta { color: var(--muted); font-size: 13px; display: flex; gap: 4px 12px; flex-wrap: wrap; }
+.lsn .day-head h1 { font-size: 30px; font-weight: 800; letter-spacing: -.015em; }
+.lsn .ptt { font-family: var(--font-display); font-size: 19px; color: var(--accent); font-weight: 500; }
+.lsn .goals { margin: 4px 0 0; padding-left: 20px; }
+.lsteps { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.lsteps a { flex: none; text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); }
+.lsteps a b { color: var(--accent); font-family: var(--font-display); margin-right: 4px; }
+.lsec { display: grid; gap: 14px; scroll-margin-top: 70px; min-width: 0; }
+.lsec > h2 { font-size: 23px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.lsec > h2 small { font-family: var(--font-body); font-size: 13px; color: var(--muted); font-weight: 500; }
+.lsec > h2 .num { color: var(--accent); }
+.lsn .md p { margin: 0 0 10px; }
+.lsn .md p:last-child, .lsn .md ul:last-child { margin-bottom: 0; }
+.lsn .md ul { margin: 0 0 10px; padding-left: 20px; }
+.lsn .pt[data-say] { cursor: pointer; border-bottom: 1px dotted color-mix(in srgb, var(--accent) 50%, transparent); }
+.audio-off .lsn .pt[data-say] { cursor: text; border-bottom: none; }
+.lsn .block { min-width: 0; }
+.lsn .block h3 { font-size: 17px; margin-bottom: 8px; }
+.lrule { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; }
+.ltrap { background: var(--bad-soft); border-radius: var(--radius); padding: 14px 16px; }
+.ltrap h3::before { content: "Spanish trap · "; color: var(--bad); font-family: var(--font-body); font-size: 11px; letter-spacing: .07em; text-transform: uppercase; font-weight: 700; vertical-align: 2px; }
+.ltipbox { background: var(--sun-soft); border-radius: var(--radius); padding: 12px 16px; }
+.ltipbox::before { content: "Tip"; display: block; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; font-weight: 700; margin-bottom: 4px; }
+.lscroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.lscroll table { margin: 0; font-size: 14px; font-variant-numeric: normal; }
+.lscroll th, .lscroll td { padding: 8px 10px; vertical-align: top; }
+.lscroll tr:last-child td { border-bottom: none; }
+.lscroll th { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; background: color-mix(in srgb, var(--line) 35%, var(--card)); }
+.c-es { color: var(--sea); font-style: italic; }
+.c-pt { color: var(--accent); font-weight: 600; }
+.c-note { color: var(--muted); font-size: 13px; }
+.cell-pt { display: flex; gap: 8px; align-items: center; }
+.icon-btn.lplay { width: 30px; height: 30px; }
+.icon-btn.lplay svg { width: 15px; height: 15px; }
+.ex-list { display: grid; gap: 8px; }
+.ex-line { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.ex-line .txt { min-width: 0; }
+.ptl { color: var(--accent); font-weight: 600; }
+.enl { color: var(--muted); font-size: 14px; }
+.lpanel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 10px; min-width: 0; }
+.dlg { display: grid; gap: 6px; }
+.dlg-line { display: grid; grid-template-columns: 58px 1fr; gap: 8px; align-items: start; padding: 6px 4px; border-radius: 8px; }
+.dlg-line.speaking { background: var(--sun-soft); }
+.dlg-line .who { font-size: 12px; font-weight: 700; color: var(--muted); padding-top: 2px; overflow: hidden; text-overflow: ellipsis; }
+.dlg-line .ptl { color: var(--ink); cursor: pointer; }
+.hide-en .enl { display: none; }
+.lactivity { border: 1px dashed var(--accent); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 8px; }
+.ltag { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
+.ltag.slang { background: var(--sun-soft); color: var(--ink); }
+.ltag.rude, .ltag.false-friend { background: var(--bad-soft); color: var(--bad); }
+.ltag.formal { background: color-mix(in srgb, var(--sea) 15%, var(--card)); color: var(--sea); }
+.score-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.score-bar b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.lmeter { flex: 1 1 120px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; min-width: 90px; }
+.lmeter > i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+.lex { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 10px; min-width: 0; }
+.lex.ok { border-color: var(--good); }
+.lex.no { border-color: var(--bad); }
+.ex-top { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; }
+.ex-kind { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; font-weight: 700; color: var(--muted); }
+.ex-num { font-family: var(--font-display); font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ex-q { font-size: 17px; font-weight: 500; overflow-wrap: anywhere; }
+.ex-q .from { color: var(--sea); }
+.lopts { display: grid; gap: 8px; }
+.lopt { text-align: left; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 10px 12px; cursor: pointer; font: inherit; }
+.lopt.right { background: var(--good-soft); border-color: var(--good); }
+.lopt.wrong { background: var(--bad-soft); border-color: var(--bad); }
+.lopt[disabled] { cursor: default; }
+.linp { flex: 1 1 220px; min-width: 0; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 10px 12px; font-size: 16px; }
+.linp:focus { border-color: var(--accent); outline: none; }
+.inline-inp { display: inline-block; width: 8em; max-width: 100%; border: none; border-bottom: 2px solid var(--accent); background: transparent; color: var(--accent); padding: 0 4px; font-size: 17px; font-weight: 600; }
+.inline-inp:focus { outline: none; background: var(--accent-soft); }
+.lfb { border-radius: 8px; padding: 10px 12px; font-size: 15px; display: grid; gap: 4px; }
+.lfb.good { background: var(--good-soft); }
+.lfb.bad { background: var(--bad-soft); }
+.lfb.soft { background: var(--sun-soft); }
+.lfb .lbl { font-weight: 700; font-size: 15px; }
+.lfb .alt { color: var(--muted); font-size: 14px; }
+.lchips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 42px; padding: 6px; border-radius: 8px; border: 1px dashed var(--line); }
+.lchips.bank { border-style: solid; }
+.lchip { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 6px; padding: 6px 10px; cursor: pointer; font: inherit; font-weight: 600; }
+.lmatch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.lmcol { display: grid; gap: 6px; align-content: start; }
+.mbtn { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 8px 10px; text-align: left; cursor: pointer; min-width: 0; overflow-wrap: anywhere; font: inherit; }
+.mbtn.sel { border-color: var(--sun); background: var(--sun-soft); }
+.mbtn.done { border-color: var(--good); background: var(--good-soft); cursor: default; }
+.mbtn.shake { border-color: var(--bad); background: var(--bad-soft); }
+.speak-list { margin: 0; padding-left: 22px; display: grid; gap: 10px; }
+.speak-list li::marker { font-family: var(--font-display); font-weight: 700; color: var(--accent); }
+.lfinish { background: var(--card); border: 2px solid var(--accent); border-radius: var(--radius); padding: 18px; display: grid; gap: 10px; scroll-margin-top: 70px; }
+.lfinish h2 { font-size: 21px; }
+.no-audio-only { display: none; }
+.audio-off .no-audio-only { display: block; }
 /* Your sentences: search and set any sentence by hand */
 .srch { width: 100%; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px; padding: 12px 14px; font-size: 16px; }
 .srch:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -505,8 +616,9 @@ function setStar(id, on) { if (!S.star) S.star = {}; S.star[id] = [on ? 1 : 0, D
 const isBack = (id) => !!(S.back && S.back[id] && S.back[id][0]);
 const backQueue = () => Object.keys(S.back || {}).filter((id) => BYID[id] && S.back[id][0]).sort((a, b) => S.back[a][1] - S.back[b][1]);
 function setBack(id, on) { if (!S.back) S.back = {}; S.back[id] = [on ? 1 : 0, Date.now()]; save(); renderPill(); syncSoon(); }
-/* What new sentences come from: the ones you haven't seen, in order, then the ones sent to the back. */
-const newPool = () => [...unseen(), ...backQueue().map((id) => BYID[id])];
+/* What new sentences come from: those pinned by the lessons you finished (latest first), the others you haven't seen, in
+   order, then the ones sent to the back. */
+const newPool = () => { const pinned = pinnedNew(), have = new Set(pinned.map((s) => s.id)); return [...pinned, ...unseen().filter((s) => !have.has(s.id)), ...backQueue().map((id) => BYID[id])]; };
 /* A star toggle; keeps the keyboard up when tapped during a question (no focus change). */
 function starButton(id, cls, after) {
   const b = h("button", { class: cls, type: "button", html: ICON.star });
@@ -518,7 +630,7 @@ function starButton(id, cls, after) {
 }
 const SCHED_CHOICES = [["Review in…", ""], ["Later today", 0], ["Tomorrow", 1], ["In 3 days", 3], ["In a week", 7], ["In 2 weeks", 14], ["In a month", 30], ["In 3 months", 90], ["In 6 months", 180], ["Never (I know it)", "never"]];
 const daysText = () => { const t = T(); return `${t.right1}, ${t.right2}, ${t.right3}, then ${t.right4} day${t.right4 === 1 ? "" : "s"}`; };
-const blank = () => ({ v: 1, c: {}, log: {}, star: {}, back: {}, set: Object.assign({}, DEFAULT_SET), st: 0 });
+const blank = () => ({ v: 1, c: {}, log: {}, star: {}, back: {}, ld: {}, lx: {}, set: Object.assign({}, DEFAULT_SET), st: 0 });
 let S = blank();
 try { const raw = lsGet("mil-frases-v1"); if (raw) { const p = JSON.parse(raw); S = Object.assign(blank(), p, { set: Object.assign({}, DEFAULT_SET, p.set || {}) }); } } catch (e) {}
 
@@ -529,6 +641,8 @@ function merge(a, b) {
     for (const [d, l] of Object.entries(src.log || {})) { const cur = out.log[d] || [0, 0, 0]; out.log[d] = [Math.max(cur[0], l[0] || 0), Math.max(cur[1], l[1] || 0), Math.max(cur[2], l[2] || 0)]; }
     for (const [id, x] of Object.entries(src.star || {})) if (!out.star[id] || (x[1] || 0) > (out.star[id][1] || 0)) out.star[id] = x;
     for (const [id, x] of Object.entries(src.back || {})) if (!out.back[id] || (x[1] || 0) > (out.back[id][1] || 0)) out.back[id] = x;
+    for (const [n, x] of Object.entries(src.ld || {})) if (!out.ld[n] || (x[1] || 0) > (out.ld[n][1] || 0)) out.ld[n] = x;       // lessons: newest change wins
+    for (const [k, x] of Object.entries(src.lx || {})) out.lx[k] = Object.assign({}, x, out.lx[k] || {});                    // exercises: a first try sticks
   }
   const newer = (b.st || 0) > (a.st || 0) ? b : a;
   out.set = Object.assign({}, DEFAULT_SET, newer.set || {}); out.st = newer.st || 0;
@@ -844,6 +958,13 @@ function renderHome() {
       h("button", { class: "btn primary small", type: "button", onclick: async () => { const p = installPrompt; installPrompt = null; try { await p.prompt(); } catch (e) {} renderHome(); } }, "Install")),
     h("p", { class: "note", style: "margin:0" }, "Adds it to your home screen and keeps it working with no internet.")) : null;
   const seenN = Object.keys(S.c).filter((id) => BYID[id]).length;
+  const ln = nextLesson(), ld = COURSE && DAYS[ln - 1], pinN = pinnedNew().length;
+  const lessonCard = h("section", { class: "card" },
+    h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap" },
+      h("div", {}, h("b", {}, "Lessons"), h("div", { class: "note" }, ld ? `${lessonDone(ln) ? "Review" : "Next"}: Day ${ln} · ${ld.title}` : `Day ${ln} of 28`)),
+      h("a", { class: "btn small primary", href: "#lesson-" + ln }, lessonsDoneCount() ? "Continue" : "Start")),
+    pinN ? h("p", { class: "note", style: "margin:0" }, `${pinN} sentence${pinN === 1 ? "" : "s"} from your lessons come first in your rounds.`) : null,
+    h("a", { class: "link-btn", href: "#lessons", style: "justify-self:start" }, "All 28 days"));
   const starN = starredIds().length;
   const browseCard = h("section", { class: "card" },
     h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap" },
@@ -853,7 +974,7 @@ function renderHome() {
       h("div", {}, h("b", { class: "row", style: "gap:6px;flex-wrap:nowrap" }, h("span", { class: "srow-star", html: ICON.star }), starN ? `${starN} marked important` : "Important sentences"),
         h("div", { class: "note" }, starN ? "They come back twice as often. Practice them any time, due or not." : "Tap the star at the top while you play to mark a sentence important. Important ones come back twice as often.")),
       starN ? h("button", { class: "btn small primary", type: "button", onclick: () => { Play.only = "star"; location.hash = "#play"; } }, "Practice") : null));
-  $("#view").replaceChildren(...[todayCard, installCard, OFFLINE_BUILD ? renderPendingCard() : null, browseCard, ...renderStats(), renderMixups(), renderSettings()].filter(Boolean));
+  $("#view").replaceChildren(...[todayCard, installCard, OFFLINE_BUILD ? renderPendingCard() : null, lessonCard, browseCard, ...renderStats(), renderMixups(), renderSettings()].filter(Boolean));
 }
 
 function renderStats() {
@@ -1163,6 +1284,7 @@ function starRoundIds() {
 function startRound() {
   let ids;
   if (Play.only === "star") ids = starRoundIds();
+  else if (/^lesson:\d+$/.test(Play.only || "")) ids = lessonRoundIds(+Play.only.slice(7));
   else {
     // Due reviews first. Misses from earlier today take at most half of what's left, mixed in with new sentences that fill
     // the rest (past the daily number of new ones if needed, so a round is never all repeats while new ones remain).
@@ -1179,7 +1301,7 @@ function startRound() {
     ids = [...reviews, ...mixed];
   }
   Play.extraNew = 0; Play.done = false;
-  Play.queue = ids.slice(0, 10).map((id) => ({ id, retry: false, again: Play.only !== "star" && !!Play.againSet?.has(id) }));
+  Play.queue = ids.slice(0, 10).map((id) => ({ id, retry: false, again: !Play.only && !!Play.againSet?.has(id) }));
   Play.idx = 0; Play.results = []; Play.outcomes = [];
   if (!Play.queue.length) { location.hash = "#home"; toast("Nothing left for today."); return; }
   renderQuestion();
@@ -1549,12 +1671,14 @@ function renderSummary() {
   if (OFFLINE_BUILD) syncNow("round");
   const right = Play.results.filter((r) => r.ok).length;
   const due = toReview(), nl = Math.min(newLeftToday(), newPool().length), starMode = Play.only === "star";
+  const lessonN = /^lesson:\d+$/.test(Play.only || "") ? +Play.only.slice(7) : 0;
   $("#view").replaceChildren(
-    h("section", { class: "card today" }, h("div", { class: "eyebrow" }, starMode ? "Important sentences · round done" : "Round done"),
+    h("section", { class: "card today" }, h("div", { class: "eyebrow" }, starMode ? "Important sentences · round done" : lessonN ? `Day ${lessonN} sentences · round done` : "Round done"),
       h("h1", {}, right === Play.results.length ? "Perfeito!" : right >= Play.results.length * 0.7 ? "Muito bem!" : "Bora de novo!"),
       h("div", { class: "counts" }, h("div", {}, h("b", {}, `${right}/${Play.results.length}`), h("span", {}, "right first try")), h("div", {}, h("b", {}, pctText(masteryPct())), h("span", {}, "total mastery")), h("div", {}, h("b", {}, due + nl), h("span", {}, "left today"))),
       h("ul", { class: "sum-list" }, Play.results.map((r) => { const s = BYID[r.id]; return h("li", {}, h("span", { class: "m " + (r.ok ? "ok" : "no") }, r.ok ? "✓" : "✗"), h("span", { html: (r.ok ? "" : `<span class="note">got it on try ${r.tries} · </span>`) + esc(s.pt).replace(new RegExp(`(^|[^\\p{L}])(${s.cloze.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})(?![\\p{L}])`, "iu"), '$1<b class="pt">$2</b>') })); })),
       starMode ? (starredIds().length ? h("button", { class: "btn primary big", type: "button", onclick: startRound }, "Practice the important ones again") : null)
+        : lessonN ? h("div", { style: "display:grid;gap:10px" }, h("button", { class: "btn primary big", type: "button", onclick: startRound }, `More from Day ${lessonN}`), h("a", { class: "btn", href: "#lesson-" + lessonN }, `Back to Day ${lessonN}`))
         : due + nl ? h("button", { class: "btn primary big", type: "button", onclick: startRound }, "Next round") : h("p", { class: "note", style: "margin:0" }, "That's everything for today. Come back tomorrow for your reviews."),
       h("a", { class: "btn", href: "#home" }, "See my stats")));
   window.scrollTo(0, 0);
@@ -1660,6 +1784,337 @@ function renderSentences() {
   draw();
 }
 
+/* ---------- lessons: the 28-day course (Bora Falar Português), from course.json ---------- */
+/* Lesson state lives in S and syncs with the rest:
+   S.ld[day] = [done 1/0, changed ms, score, total, [ids of the sentences pinned when it was finished]]
+   S.lx[day, or "2x" for extra practice] = { exercise number: 1 right on the first try / 0 not }.
+   Finishing a lesson pins up to LESSON_PIN of its sentences you haven't seen: they lead the new sentences in your rounds
+   (the latest lesson first) until you've seen them, and "Practice" runs a round of that lesson's sentences any time.
+   Which sentences belong to a lesson: sentences.json d (src/add-lessons.mjs); a checkpoint takes the days of its week. */
+let COURSE = null, DAYS = [], courseLoading = null;
+const LESSON_PIN = 20;
+const KIND = { lesson: "Lesson", checkpoint: "Quiz", immersion: "Immersion" };
+function loadCourse() {
+  if (COURSE) return Promise.resolve(COURSE);
+  if (!courseLoading) courseLoading = fetch("course.json", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((c) => { COURSE = c; DAYS = c.weeks.flatMap((w) => w.days); return c; })
+    .catch((e) => { courseLoading = null; throw e; });
+  return courseLoading;
+}
+const lessonDone = (n) => !!(S.ld && S.ld[n] && S.ld[n][0]);
+const lessonsDoneCount = () => Object.values(S.ld || {}).filter((v) => v[0]).length;
+const nextLesson = () => { for (let i = 1; i <= 28; i++) if (!lessonDone(i)) return i; return 28; };
+const lessonDays = (n) => ({ 6: [1, 2, 3, 4, 5], 13: [8, 9, 10, 11, 12], 20: [15, 16, 17, 18, 19], 27: [22, 23, 24, 25, 26] }[n] || [n]);
+function lessonSentences(n) {
+  const days = lessonDays(n), lv = { A1: 0, A2: 1, B1: 2 };
+  return SENT.filter((s) => s.d && s.d.some((x) => days.includes(x))).sort((a, b) => (lv[a.level] - lv[b.level]) || ORDER[a.id] - ORDER[b.id]);
+}
+/* Sentences pinned by finished lessons that you haven't seen yet, the latest lesson first. */
+function pinnedNew() {
+  const out = [], have = new Set();
+  const done = Object.entries(S.ld || {}).filter(([, v]) => v[0] && Array.isArray(v[4])).sort((a, b) => b[1][1] - a[1][1]);
+  for (const [, v] of done) for (const id of v[4]) if (BYID[id] && !S.c[id] && !isBack(id) && !have.has(id)) { have.add(id); out.push(BYID[id]); }
+  return out;
+}
+/* A lesson's round: its pinned sentences you haven't seen, its other new ones, then the ones you've seen, soonest due first. */
+function lessonRoundIds(n) {
+  const list = lessonSentences(n).filter((s) => !isBack(s.id)), pin = new Set((S.ld[n] && S.ld[n][4]) || []);
+  const fresh = list.filter((s) => !S.c[s.id]).sort((a, b) => pin.has(b.id) - pin.has(a.id));
+  const seen = list.filter((s) => S.c[s.id] && S.c[s.id][1] < NEVER_DAY).sort((a, b) => S.c[a.id][1] - S.c[b.id][1] || S.c[a.id][0] - S.c[b.id][0]);
+  return [...fresh, ...seen].map((s) => s.id);
+}
+function finishLesson(n) {
+  const d = DAYS[n - 1], res = S.lx[n] || {};
+  const pin = lessonSentences(n).filter((s) => !S.c[s.id] && !isBack(s.id)).slice(0, LESSON_PIN).map((s) => s.id);
+  S.ld[n] = [1, Date.now(), Object.values(res).reduce((a, b) => a + b, 0), (d.exercises || []).length, pin];
+  save(); renderPill(); syncSoon();
+  return pin.length;
+}
+const practiceLesson = (n) => { Play.only = "lesson:" + n; location.hash = "#play"; };
+
+/* Markdown subset used by the course: **Portuguese** (tap to hear), *Spanish*, paragraphs, "- " bullets. */
+function lmd(src) {
+  const inl = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, (_, t) => `<span class="pt" data-say="${t}">${t}</span>`).replace(/\*(.+?)\*/g, '<span class="es">$1</span>');
+  return String(src || "").split(/\n{2,}/).map((para) => {
+    const out = []; let list = [];
+    for (const l of para.split("\n")) {
+      if (/^\s*- /.test(l)) list.push(`<li>${inl(l.replace(/^\s*- /, ""))}</li>`);
+      else { if (list.length) { out.push("<ul>" + list.join("") + "</ul>"); list = []; } out.push(`<p>${inl(l)}</p>`); }
+    }
+    if (list.length) out.push("<ul>" + list.join("") + "</ul>");
+    return out.join("");
+  }).join("");
+}
+const lmdEl = (src, cls = "") => h("div", { class: ("md " + cls).trim(), html: lmd(src) });
+const lmdInline = (src) => lmd(src).replace(/^<p>|<\/p>$/g, "");
+document.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest(".lsn .pt[data-say]"); if (t) say(t.dataset.say); });
+function lcheck(input, answers) {
+  const n = norm(input);
+  if (!n) return { result: "empty" };
+  for (const a of answers) if (norm(a) === n) return { result: "exact", match: a };
+  for (const a of answers) if (bare(a) === bare(n)) return { result: "accent", match: a };
+  return { result: "wrong", match: answers[0] };
+}
+const lplay = (text, label = "Listen") => h("button", { class: "icon-btn lplay play-only", type: "button", "aria-label": label + ": " + text, title: "Listen", html: ICON.speaker, onclick: (e) => { e.stopPropagation(); say(text); } });
+/* A conversation, line by line: the browser voice changes pitch for the second speaker; Claude's voice reads each line. */
+function sayLines(lines, onLine) {
+  const speakers = [...new Set(lines.map((l) => l.who))];
+  if (Voice.mode === "browser") {
+    speechSynthesis.cancel();
+    lines.forEach((l, i) => {
+      const u = new SpeechSynthesisUtterance(l.text); u.lang = "pt-BR"; if (Voice.ptVoice) u.voice = Voice.ptVoice;
+      u.pitch = speakers.indexOf(l.who) % 2 ? 0.85 : 1.15; u.rate = 0.95;
+      u.onstart = () => onLine(i); if (i === lines.length - 1) u.onend = () => onLine(-1);
+      speechSynthesis.speak(u);
+    });
+  } else if (Voice.mode === "claude") {
+    (async () => { for (let i = 0; i < lines.length; i++) { onLine(i); try { await Voice.tts.speak(lines[i].text, { voice: Voice.claudeVoice, language: "pt-BR" }); } catch (e) { break; } } onLine(-1); })();
+  } else toast("No Brazilian voice is available here.");
+}
+function renderBlock(b) {
+  switch (b.type) {
+    case "text": return lmdEl(b.md, "block");
+    case "rule": return h("div", { class: "block lrule" }, h("h3", {}, b.title), lmdEl(b.md));
+    case "trap": return h("div", { class: "block ltrap" }, h("h3", {}, b.title), lmdEl(b.md));
+    case "tip": return h("div", { class: "block ltipbox" }, lmdEl(b.md));
+    case "compare": {
+      const notes = b.rows.some((r) => r.note);
+      return h("div", { class: "block" }, b.title ? h("h3", {}, b.title) : null, h("div", { class: "lscroll" }, h("table", {},
+        h("thead", {}, h("tr", {}, h("th", {}, "Español"), h("th", {}, "Português"), h("th", {}, "English"), notes ? h("th", {}, "Note") : null)),
+        h("tbody", {}, b.rows.map((r) => h("tr", {}, h("td", { class: "c-es" }, r.es), h("td", { class: "c-pt" }, h("span", { class: "cell-pt" }, lplay(r.pt), r.pt)), h("td", {}, r.en), notes ? h("td", { class: "c-note" }, r.note || "") : null))))));
+    }
+    case "examples": return h("div", { class: "block" }, b.title ? h("h3", {}, b.title) : null, h("div", { class: "ex-list" }, b.items.map((it) =>
+      h("div", { class: "ex-line" }, lplay(it.pt), h("div", { class: "txt" }, h("div", { class: "ptl" }, it.pt), h("div", { class: "enl", html: esc(it.en) + (it.note ? " · " + lmdInline(it.note) : "") }))))));
+    case "table": return h("div", { class: "block" }, b.title ? h("h3", {}, b.title) : null, h("div", { class: "lscroll" }, h("table", {},
+      h("thead", {}, h("tr", {}, b.head.map((c) => h("th", {}, c)))), h("tbody", {}, b.rows.map((r) => h("tr", {}, r.map((c, i) => h("td", i === 0 ? { style: "font-weight:600" } : {}, c))))))));
+    case "dialogue": {
+      const box = h("div", { class: "dlg hide-en" });
+      const lines = b.lines.map((l) => h("div", { class: "dlg-line" }, h("div", { class: "who" }, l.who), h("div", {}, h("div", { class: "ptl", onclick: () => say(l.pt) }, l.pt), h("div", { class: "enl" }, l.en))));
+      box.append(...lines);
+      const mark = (i) => lines.forEach((el, j) => el.classList.toggle("speaking", i === j));
+      const enBtn = h("button", { class: "btn small", type: "button", onclick: () => { box.classList.toggle("hide-en"); enBtn.textContent = box.classList.contains("hide-en") ? "Show English" : "Hide English"; } }, "Show English");
+      return h("div", { class: "block lpanel" }, h("h3", {}, b.title || "Dialogue"),
+        h("div", { class: "row" }, h("button", { class: "btn small primary play-only", type: "button", onclick: () => sayLines(b.lines.map((l) => ({ text: l.pt, who: l.who })), mark) }, "Play the conversation"),
+          h("button", { class: "btn small play-only", type: "button", onclick: () => { hush(); mark(-1); } }, "Stop"), enBtn),
+        box, h("p", { class: "note", style: "margin:0" }, "Listen first without the English. Tap a line to hear it again."));
+    }
+    case "activity": return h("div", { class: "block lactivity" }, h("h3", { style: "margin:0" }, b.title), lmdEl(b.md),
+      b.link && /^https:\/\//.test(b.link.url) ? h("div", {}, h("a", { class: "btn small", href: b.link.url, target: "_blank", rel: "noopener" }, b.link.label + " ↗")) : null);
+    default: return null;
+  }
+}
+/* Exercises: your first try counts toward the day's score; try again as much as you like. */
+const EXKIND = { choice: "Choose", fill: "Fill the gap", translate: "Translate", listen: "Listen and write", match: "Match", order: "Build the sentence" };
+const EXCOUNT = {};
+function recordResult(key, i, ok) {
+  S.lx[key] = S.lx[key] || {};
+  if (S.lx[key][i] === undefined) { S.lx[key][i] = ok ? 1 : 0; save(); updateScore(key); }
+}
+function countRight(key, i) { S.lx[key] = S.lx[key] || {}; S.lx[key][i] = 1; save(); updateScore(key); }
+function updateScore(key) {
+  const total = EXCOUNT[key], el = document.getElementById("score-" + key); if (!el || !total) return;
+  const res = S.lx[key] || {}, answered = Object.keys(res).length, right = Object.values(res).reduce((a, b) => a + b, 0);
+  el.replaceChildren(h("span", {}, h("b", {}, right), " right on the first try · ", h("b", {}, answered), " of ", total, " done"),
+    h("span", { class: "lmeter" }, h("i", { style: `width:${Math.min(100, (answered / total) * 100)}%` })));
+}
+const lfb = (kind, title, ...rest) => h("div", { class: "lfb " + kind }, h("div", { class: "lbl" }, title), ...rest);
+function askAbout(d, question) {
+  return h("button", { class: "link-btn", type: "button", onclick: () => askClaude([
+    "I'm learning Brazilian Portuguese: English is my first language and I speak Spanish by ear (Mexico and Colombia). I want casual, everyday Brazilian Portuguese.",
+    `I'm on Day ${d.day} of a 28-day course: "${d.title}" (${d.pt}).`, "", question, "", "Explain it briefly and casually, comparing with Spanish when it helps. I'll ask follow-up questions."].join("\n"), null) }, "Ask Claude why ↗");
+}
+function renderExercise(d, e, i, key) {
+  const box = h("div", { class: "lex" });
+  const prev = S.lx[key] && S.lx[key][i];
+  box.append(h("div", { class: "ex-top" }, h("span", { class: "ex-kind" }, EXKIND[e.type] || e.type), h("span", { class: "ex-num" }, (i + 1) + (prev !== undefined ? (prev ? " ✓" : " ✗") : ""))));
+  const fbSlot = h("div");
+  const why = (txt) => (txt ? lmdEl(txt) : null);
+  const done = (ok) => { box.classList.toggle("ok", ok); box.classList.toggle("no", !ok); recordResult(key, i, ok); };
+  if (e.type === "choice") {
+    box.append(h("div", { class: "ex-q md", html: lmd(e.q) }));
+    const opts = h("div", { class: "lopts" });
+    e.options.forEach((o, j) => opts.append(h("button", { class: "lopt", type: "button", onclick: () => {
+      const ok = j === e.answer;
+      [...opts.children].forEach((b, k) => { b.disabled = true; if (k === e.answer) b.classList.add("right"); else if (k === j) b.classList.add("wrong"); });
+      done(ok);
+      fbSlot.replaceChildren(lfb(ok ? "good" : "bad", ok ? "Certo!" : "Not quite.", why(e.why), ok ? null : askAbout(d, `In the exercise "${e.q}" I chose "${o}", but the answer is "${e.options[e.answer]}". Why?`)));
+    } }, o)));
+    box.append(opts, fbSlot);
+    return box;
+  }
+  if (e.type === "match") {
+    box.append(h("div", { class: "ex-q" }, e.q || "Match the pairs"));
+    let sel = null, mistakes = 0, matched = 0;
+    const L = e.pairs.map((p, k) => h("button", { class: "mbtn", type: "button", onclick: () => { if (L[k].classList.contains("done")) return; L.forEach((b) => b.classList.remove("sel")); L[k].classList.add("sel"); sel = k; say(p[0]); } }, p[0]));
+    const R = shuffle(e.pairs.map((_, k) => k)).map((k) => h("button", { class: "mbtn", type: "button", "data-k": k, onclick: (ev) => {
+      const btn = ev.currentTarget; if (btn.classList.contains("done") || sel === null) return;
+      if (+btn.dataset.k === sel) {
+        btn.classList.add("done"); L[sel].classList.remove("sel"); L[sel].classList.add("done"); sel = null; matched++;
+        if (matched === e.pairs.length) { done(mistakes === 0); fbSlot.replaceChildren(lfb(mistakes ? "soft" : "good", mistakes ? `All matched, with ${mistakes} slip${mistakes > 1 ? "s" : ""}.` : "Perfeito!", why(e.why))); }
+      } else { mistakes++; btn.classList.add("shake"); setTimeout(() => btn.classList.remove("shake"), 500); }
+    } }, e.pairs[k][1]));
+    box.append(h("div", { class: "lmatch" }, h("div", { class: "lmcol" }, ...L), h("div", { class: "lmcol" }, ...R)), h("div", { class: "note" }, "Tap a Portuguese word, then its meaning."), fbSlot);
+    return box;
+  }
+  if (e.type === "order") {
+    const words = e.answer.trim().split(/\s+/);
+    let pool = shuffle(words.map((w, k) => ({ w, k })));
+    if (words.length > 1) { let tries = 0; while (pool.map((x) => x.w).join(" ") === e.answer && tries++ < 10) pool = shuffle(pool); }
+    const built = [];
+    box.append(h("div", { class: "ex-q" }, e.q || "Put the words in order", h("div", { class: "note" }, e.en)));
+    const line = h("div", { class: "lchips", "aria-label": "Your sentence" }), bank = h("div", { class: "lchips bank" });
+    const draw = () => {
+      line.replaceChildren(...built.map((x, idx) => h("button", { class: "lchip", type: "button", onclick: () => { built.splice(idx, 1); pool.push(x); draw(); } }, x.w)));
+      bank.replaceChildren(...pool.map((x, idx) => h("button", { class: "lchip", type: "button", onclick: () => { pool.splice(idx, 1); built.push(x); draw(); } }, x.w)));
+    };
+    draw();
+    const btn = h("button", { class: "btn small primary", type: "button", onclick: () => {
+      const got = built.map((x) => x.w).join(" "); if (!got) return;
+      const ok = norm(got) === norm(e.answer);
+      if (S.lx[key]?.[i] === undefined || ok) done(ok);
+      fbSlot.replaceChildren(ok ? lfb("good", "Certo!", h("div", { class: "row" }, lplay(e.answer), e.answer), why(e.why))
+        : lfb("bad", "Not that order. Move words back and try again.", h("div", { class: "row" },
+            h("button", { class: "link-btn", type: "button", onclick: () => fbSlot.replaceChildren(lfb("soft", "Answer", h("div", { class: "row" }, lplay(e.answer), e.answer), why(e.why))) }, "Show the answer"),
+            h("button", { class: "link-btn", type: "button", onclick: (ev) => { countRight(key, i); box.classList.add("ok"); box.classList.remove("no"); ev.currentTarget.replaceWith(h("span", { class: "note" }, "Counted as right. The usual order: " + e.answer)); } }, "My order also works. Count it."))));
+    } }, "Check");
+    box.append(line, bank, h("div", { class: "row" }, btn), fbSlot);
+    return box;
+  }
+  // typed answers: fill, translate, listen
+  let input;
+  const answers = e.answers || [];
+  const inAttrs = { type: "text", autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: "false", enterkeyhint: "done" };
+  if (e.type === "fill") {
+    const [a, b] = e.q.split("___");
+    input = h("input", Object.assign({ class: "inline-inp", "aria-label": "Your answer" }, inAttrs));
+    box.append(h("div", { class: "ex-q" }, h("span", { html: lmdInline(a) }), input, h("span", { html: lmdInline(b || "") })));
+  } else if (e.type === "translate") {
+    box.append(h("div", { class: "ex-q" }, h("span", { class: "from" }, e.from === "es" ? "Español: " : "English: "), e.q));
+    input = h("input", Object.assign({ class: "linp", placeholder: "In Portuguese…", "aria-label": "Your translation" }, inAttrs));
+  } else {
+    box.append(h("div", { class: "ex-q play-only" }, "Write what you hear."),
+      h("div", { class: "row play-only" }, h("button", { class: "btn small primary", type: "button", onclick: () => say(e.say) }, "Play"), h("button", { class: "btn small", type: "button", onclick: () => say(e.say, true) }, "Play slowly")),
+      h("div", { class: "ex-q no-audio-only" }, h("span", { class: "from" }, "English: "), e.en, h("div", { class: "note" }, "No voice here, so write this in Portuguese instead.")));
+    input = h("input", Object.assign({ class: "linp", placeholder: "Type it in Portuguese…", "aria-label": "What you heard" }, inAttrs));
+  }
+  const checkBtn = h("button", { class: "btn small primary", type: "button" }, "Check");
+  const showBtn = h("button", { class: "btn small", type: "button" }, "Show answer");
+  const doCheck = () => {
+    const r = lcheck(input.value, answers);
+    if (r.result === "empty") { input.focus(); return; }
+    const ok = r.result !== "wrong";
+    if (ok || S.lx[key]?.[i] === undefined) done(ok);
+    const alts = answers.filter((x) => norm(x) !== norm(r.match));
+    const altEl = alts.length && e.type === "translate" ? h("div", { class: "alt" }, "Also right: " + alts.slice(0, 3).join(" · ")) : null;
+    const enEl = e.type === "listen" ? h("div", { class: "alt" }, e.en) : null;
+    if (r.result === "exact") fbSlot.replaceChildren(lfb("good", "Certo!", altEl, enEl, why(e.why)));
+    else if (r.result === "accent") fbSlot.replaceChildren(lfb("soft", "Right, but check the accents:", h("div", { class: "row" }, lplay(r.match), h("b", {}, r.match)), enEl, why(e.why)));
+    else {
+      const override = e.type === "translate" ? h("button", { class: "link-btn", type: "button", onclick: (ev) => { countRight(key, i); box.classList.add("ok"); box.classList.remove("no"); ev.currentTarget.replaceWith(h("span", { class: "note" }, "Counted as right.")); } }, "My answer means the same. Count it.") : null;
+      fbSlot.replaceChildren(lfb("bad", "Not quite. Try again, or compare:", h("div", { class: "row" }, lplay(answers[0]), h("b", {}, answers[0])), enEl, why(e.why),
+        h("div", { class: "row" }, override, askAbout(d, `For "${e.type === "listen" ? e.say : e.q}" I wrote "${input.value}". The expected answer is "${answers[0]}". What did I get wrong?`))));
+    }
+  };
+  checkBtn.addEventListener("click", doCheck);
+  showBtn.addEventListener("click", () => fbSlot.replaceChildren(lfb("soft", "Answer", h("div", { class: "row" }, lplay(answers[0]), h("b", {}, answers[0])),
+    answers.length > 1 && e.type === "translate" ? h("div", { class: "alt" }, "Also right: " + answers.slice(1, 4).join(" · ")) : null, e.type === "listen" ? h("div", { class: "alt" }, e.en) : null, why(e.why))));
+  input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); doCheck(); } });
+  box.append(e.type === "fill" ? null : h("div", { class: "row" }, input), h("div", { class: "row" }, checkBtn, showBtn), fbSlot);
+  return box;
+}
+/* Practice with Claude: the day's conversation practice, opened as a new Claude chat (and copied). */
+function chatPrompt(d) {
+  return `Let's practice Brazilian Portuguese. I'm on Day ${d.day} of a 28-day course: "${d.title}" (${d.pt}).\n` +
+    "About me: English is my first language; I speak Latin American Spanish (Mexico and Colombia, learned by ear).\n" +
+    `Today's goals: ${(d.goals || []).join(" ")}\n` +
+    `Today's words: ${(d.vocab || []).map((v) => v.pt).join(", ")}\n\n` +
+    `Practice: ${d.chat.title}. ${d.chat.brief}\n\n` +
+    `Start by saying: "${d.chat.opener}". Keep your replies short and in Portuguese at my level. When I make a mistake, start your reply with "Correção:" and the fix, with a short explanation in English (compare with Spanish when it helps).`;
+}
+
+/* The list of the 28 days */
+function renderLessons() {
+  const view = $("#view");
+  if (!COURSE) {
+    view.replaceChildren(h("p", { class: "loading" }, "Carregando as lições…"));
+    loadCourse().then(() => { if (location.hash === "#lessons") renderLessons(); }).catch(() => view.replaceChildren(h("p", { class: "loading" }, "The lessons didn't load. Check your connection and try again.")));
+    return;
+  }
+  const n = nextLesson(), doneN = lessonsDoneCount();
+  view.replaceChildren(
+    h("div", { class: "sbar" }, h("a", { class: "icon-btn", href: "#home", "aria-label": "Back", html: ICON.close }), h("h1", {}, "Lessons")),
+    h("p", { class: "note", style: "margin:0" }, `${doneN} of 28 days done. About 50 minutes a day. Finish a lesson and its sentences come up next in your rounds.`),
+    h("a", { class: "btn primary big", href: "#lesson-" + n }, doneN ? (lessonDone(n) ? `Review Day ${n}` : `Continue: Day ${n}`) : "Start Day 1"),
+    ...COURSE.weeks.map((w) => h("section", { class: "lweek" },
+      h("div", { class: "week-head" }, h("h2", {}, `Week ${w.week}: ${w.title}`), h("span", { class: "pt" }, w.pt)),
+      h("ol", { class: "lrows" }, w.days.map((d) => h("li", {}, h("a", { class: "lrow" + (lessonDone(d.day) ? " done" : "") + (d.day === n && !lessonDone(d.day) ? " next" : ""), href: "#lesson-" + d.day },
+        h("span", { class: "lnum " + d.kind }, d.day),
+        h("span", { class: "ltxt" }, h("b", {}, d.title), h("span", { class: "note" }, `${KIND[d.kind]} · ${d.pt}`)),
+        h("span", { class: "lstate" }, lessonDone(d.day) ? h("span", { class: "ldone", "aria-label": "Done", html: ICON.check }) : d.day === n ? "Up next" : ""))))))));
+}
+
+/* One day: learn, words, practice, speak, talk with Claude, its sentences, finish */
+function renderLesson(n) {
+  const view = $("#view");
+  if (!COURSE) {
+    view.replaceChildren(h("p", { class: "loading" }, "Carregando a lição…"));
+    loadCourse().then(() => { if (location.hash === "#lesson-" + n) renderLesson(n); }).catch(() => view.replaceChildren(h("p", { class: "loading" }, "The lesson didn't load. Check your connection and try again.")));
+    return;
+  }
+  const d = DAYS[n - 1];
+  if (!d) { view.replaceChildren(h("p", {}, "That day doesn't exist. ", h("a", { href: "#lessons" }, "See all 28 days"))); return; }
+  const w = COURSE.weeks[Math.ceil(n / 7) - 1], sections = [];
+  const sec = (id, title, small, ...kids) => { sections.push({ id, title }); return h("section", { class: "lsec", id: "l-" + id }, h("h2", {}, h("span", { class: "num" }, sections.length), title, small ? h("small", {}, small) : null), ...kids); };
+  const head = h("div", { class: "day-head" },
+    h("div", { class: "row", style: "justify-content:space-between" }, h("a", { href: "#lessons", class: "btn small" }, "← All days"),
+      h("div", { class: "row" }, n > 1 ? h("a", { class: "btn small", href: "#lesson-" + (n - 1) }, "Day " + (n - 1)) : null, n < 28 ? h("a", { class: "btn small", href: "#lesson-" + (n + 1) }, "Day " + (n + 1) + " →") : null)),
+    h("div", { class: "meta" }, h("span", {}, `Day ${n} of 28`), h("span", {}, `Week ${w.week}`), h("span", {}, KIND[d.kind]), h("span", {}, `About ${d.minutes} min`), lessonDone(n) ? h("span", { style: "color:var(--good);font-weight:700" }, "Done") : null),
+    h("h1", {}, d.title), h("div", { class: "ptt" }, d.pt),
+    d.goals?.length ? h("ul", { class: "goals" }, d.goals.map((g) => h("li", {}, g))) : null);
+  const parts = [];
+  if (d.blocks?.length) parts.push(sec("learn", d.kind === "immersion" ? "Listen and explore" : d.kind === "checkpoint" ? "Before you start" : "Learn", null, ...d.blocks.map(renderBlock).filter(Boolean)));
+  if (d.vocab?.length) parts.push(sec("words", "Words", `${d.vocab.length} words`, h("div", { class: "lscroll" }, h("table", {},
+    h("thead", {}, h("tr", {}, h("th", {}, "Português"), h("th", {}, "English"), h("th", {}, "Español"))),
+    h("tbody", {}, d.vocab.map((v) => h("tr", {},
+      h("td", { class: "c-pt" }, h("span", { class: "cell-pt" }, lplay(v.pt), h("span", {}, v.pt, v.tag ? h("span", { class: "ltag " + v.tag }, v.tag.replace("-", " ")) : null))),
+      h("td", {}, v.en, v.note ? h("div", { class: "note" }, v.note) : null), h("td", { class: "c-es" }, v.es || ""))))))));
+  EXCOUNT[n] = (d.exercises || []).length;
+  if (d.exercises?.length) {
+    const reset = h("button", { class: "btn small", type: "button", onclick: () => { delete S.lx[n]; save(); renderLesson(n); document.getElementById("l-practice")?.scrollIntoView(); } }, "Reset practice");
+    parts.push(sec("practice", d.kind === "checkpoint" ? "Quiz" : "Practice", `${d.exercises.length} exercises`, h("div", { class: "score-bar", id: "score-" + n }), ...d.exercises.map((e, i) => renderExercise(d, e, i, n)), h("div", { class: "row" }, reset)));
+  }
+  if (d.extra?.length) {
+    const xk = n + "x"; EXCOUNT[xk] = d.extra.length;
+    const resetX = h("button", { class: "btn small", type: "button", onclick: () => { delete S.lx[xk]; save(); renderLesson(n); document.getElementById("l-extra")?.scrollIntoView(); } }, "Reset extra practice");
+    parts.push(sec("extra", "Extra practice", `${d.extra.length} more`, h("p", { class: "note", style: "margin:0" }, d.extraIntro || "More practice on the same topic. It doesn't change the day's score."), h("div", { class: "score-bar", id: "score-" + xk }), ...d.extra.map((e, i) => renderExercise(d, e, i, xk)), h("div", { class: "row" }, resetX)));
+  }
+  if (d.speak?.length) parts.push(sec("speak", "Speak", "out loud", h("ol", { class: "speak-list" }, d.speak.map((s) => h("li", { class: "md", html: lmd(s) })))));
+  if (d.chat) parts.push(sec("chat", "Talk with Claude", null, h("div", { class: "lpanel" }, h("b", {}, d.chat.title), lmdEl(d.chat.brief),
+    h("button", { class: "btn primary", type: "button", onclick: () => askClaude(chatPrompt(d), null) }, "Practice with Claude ↗"),
+    h("p", { class: "note", style: "margin:0" }, "Opens a chat where Claude runs this practice with you and corrects you as you go (also copied, in case it opens empty)."))));
+  const sents = lessonSentences(n), fresh = sents.filter((s) => !S.c[s.id]).length;
+  const pinLeft = lessonDone(n) ? ((S.ld[n] && S.ld[n][4]) || []).filter((id) => BYID[id] && !S.c[id] && !isBack(id)).length : 0;
+  if (sents.length) parts.push(sec("sentences", "Sentences", `${sents.length} in Mil Frases`, h("div", { class: "lpanel" },
+    h("p", { style: "margin:0" }, `${sents.length} of your sentences practise ${d.kind === "checkpoint" ? "this week" : "this lesson"}: ${sents.length - fresh} seen, ${fresh} new.`),
+    lessonDone(n) && pinLeft ? h("p", { class: "note", style: "margin:0" }, `${pinLeft} of them come first in your rounds.`) : !lessonDone(n) ? h("p", { class: "note", style: "margin:0" }, `When you finish the day, up to ${LESSON_PIN} of the new ones come first in your rounds.`) : null,
+    h("button", { class: "btn", type: "button", onclick: () => practiceLesson(n) }, "Practice 10 of them now"))));
+  const isDone = lessonDone(n);
+  const finish = h("section", { class: "lfinish", id: "l-finish" },
+    h("h2", {}, isDone ? `Day ${n} is done` : `Finish Day ${n}`),
+    h("p", { class: "note", style: "margin:0" }, isDone ? (pinLeft ? `${pinLeft} sentences from this lesson are next in your rounds.` : "You can redo anything above. Your first-try scores stay.") : "Mark the day done. Its sentences then come up next in your rounds. Do it even if some exercises were hard: the sentences bring them back."),
+    h("div", { class: "row" },
+      isDone ? (pinLeft || sents.length ? h("button", { class: "btn primary", type: "button", onclick: () => practiceLesson(n) }, "Practice its sentences now") : null)
+        : h("button", { class: "btn primary", type: "button", onclick: () => {
+            const k = finishLesson(n);
+            toast(`Day ${n} done!${k ? ` ${k} of its sentences come next.` : ""}`);
+            renderLesson(n); requestAnimationFrame(() => document.getElementById("l-finish")?.scrollIntoView({ behavior: "smooth" }));
+          } }, "Finish the day"),
+      n < 28 ? h("a", { class: "btn" + (isDone && !pinLeft ? " primary" : ""), href: "#lesson-" + (n + 1) }, `Go to Day ${n + 1} →`) : h("a", { class: "btn", href: "#lessons" }, "See all 28 days")));
+  const steps = h("nav", { class: "lsteps", "aria-label": "Parts of this day" }, sections.map((s, i) => h("a", { href: "#", onclick: (ev) => { ev.preventDefault(); document.getElementById("l-" + s.id)?.scrollIntoView({ behavior: "smooth" }); } }, h("b", {}, i + 1), s.title)));
+  view.replaceChildren(h("div", { class: "lsn" }, head, steps, ...parts, finish));
+  updateScore(n); if (d.extra?.length) updateScore(n + "x");
+}
+
 /* ---------- routing ---------- */
 function route() {
   renderPill();
@@ -1667,6 +2122,8 @@ function route() {
   if (!SENT.length) return;
   if (location.hash === "#play") startRound();
   else if (location.hash === "#sentences") { renderSentences(); window.scrollTo(0, 0); }
+  else if (location.hash === "#lessons") { renderLessons(); window.scrollTo(0, 0); }
+  else if (/^#lesson-\d+$/.test(location.hash)) { hush(); renderLesson(+location.hash.slice(8)); window.scrollTo(0, 0); }
   else { renderHome(); window.scrollTo(0, 0); }
 }
 window.addEventListener("hashchange", route);
@@ -1674,6 +2131,7 @@ window.addEventListener("hashchange", route);
 /* ---------- boot ---------- */
 fetch("sentences.json", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((list) => {
   SENT = list; list.forEach((s, i) => { BYID[s.id] = s; ORDER[s.id] = i; }); route();
+  loadCourse().then(() => { if (!location.hash || location.hash === "#home") renderHome(); }).catch(() => {});
   if (OFFLINE_BUILD) setTimeout(() => syncNow("open"), 800);
 }).catch(() => { $("#view").replaceChildren(h("p", { class: "loading" }, "The sentences didn't load. Reload the page to try again.")); });
 

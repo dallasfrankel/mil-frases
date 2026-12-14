@@ -86,6 +86,8 @@ const W = {
   caiu: ["cayó", ["io-iu"]], conseguiu: ["consiguió", ["io-iu"]], curtiu: ["", ["io-iu"]], dormiu: ["durmió", ["io-iu"]],
   pediu: ["pidió", ["io-iu"]], reuniu: ["reunió", ["io-iu"]], subiu: ["subió", ["io-iu"]], sumiu: ["", ["io-iu"]], viu: ["vio", ["io-iu"]],
   brigaram: ["", ["aron"]], voltaram: ["", ["aron"]],
+  // added with the lesson sentences (src/new-sentences.json)
+  partiu: ["partió", ["io-iu"]], pariu: ["parió", ["io-iu"]],
 };
 const KEYS = new Set(["h-f", "ll-ch", "j-lh", "pl-pr", "bl-br", "fl-fr", "n-", "l-", "ue-o", "ie-e", "cion", "dad", "ble", "on", "ana", "nh", "e-ei", "o-ou", "io-eu", "io-iu", "aron", "aba", "aje"]);
 

@@ -1,11 +1,12 @@
 // Build the installable offline copy of Mil Frases at the repo root (served as a static site by GitHub Pages).
 // src/page.html is the page exactly as published in Claude (https://claude.ai/artifact/F4RyzV8arhMYTGwUzeCHJ7),
-// sentences.json the sentence list. Run from the repo root: node src/build.mjs
+// sentences.json the sentence list, course.json the 28-day course shown under Lessons. Run from the repo root: node src/build.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 const page = readFileSync("src/page.html", "utf8");
 const data = readFileSync("sentences.json", "utf8");
-const version = createHash("sha1").update(page).update(data).digest("hex").slice(0, 10);
+const course = readFileSync("course.json", "utf8");
+const version = createHash("sha1").update(page).update(data).update(course).digest("hex").slice(0, 10);
 const head = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
@@ -35,7 +36,7 @@ writeFileSync("manifest.webmanifest", JSON.stringify({
 }, null, 2));
 writeFileSync("sw.js", `// Mil Frases offline cache, version ${version}
 const CACHE = "mil-frases-${version}";
-const CORE = ["./", "./index.html", "./sentences.json", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
+const CORE = ["./", "./index.html", "./sentences.json", "./course.json", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("mil-frases-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -60,6 +61,7 @@ writeFileSync("README.md", `# Mil Frases (offline)
 Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Installable and works offline.
 
 - **App:** \`index.html\` (one file), cached by \`sw.js\` for offline use. Built from \`src/page.html\` by \`node src/build.mjs\`.
+- **Lessons:** \`course.json\`: the 28-day course (Bora Falar Português), weeks → days → blocks, vocab, exercises, speak, chat. \`d\` on a sentence links it to lesson days (\`node src/add-lessons.mjs\`); new sentences for thin lessons are in \`src/new-sentences.json\` (\`node src/add-sentences.mjs\`).
 - **Sentences:** \`sentences.json\`: an array of \`{ id, pt, en, cloze, alts?, opts, level, why, w, tip?, sp? }\`. \`sp\` = the course's Spanish → Portuguese rules the missing word follows (\`node src/add-rules.mjs\` adds them).
   \`cloze\` is the missing word, \`alts\` other accepted answers, \`why\` the explanation,
   \`w\` the word card (\`root, meaning, pos, form\`, and for verbs \`tense\` and \`forms\` for eu / você-ele / nós / vocês-eles).
