@@ -489,9 +489,82 @@ function persistHist(k) {
 }
 const allAnswers = () => Object.keys(Hist.days).sort().flatMap((d) => Hist.days[d]);
 
-/* ---------- offline app: "Copy for Claude" — no setup: one tap copies the answers since last time, then paste them into the chat ---------- */
-const COPIED_KEY = "mil-copied-v1";
-const newAnswers = () => { const since = +(lsGet(COPIED_KEY) || 0); return allAnswers().filter((x) => x.t > since); };
+/* ---------- offline app: send progress and every answer to the home computer (the Mil Frases server, server/server.mjs) ---------- */
+/* On the home Wi-Fi the app posts to the computer by itself: when it opens, comes back to the front, gets back online, and after each round.
+   Chrome asks once to allow access to devices on the local network. Away from home the answers wait on the phone and go next time.
+   The computer answers with its merged progress, so a phone that lost its data gets it back. */
+const HOME_SERVER = "http://192.168.30.152:8790";
+const SYNC_KEY = "mil-home-sync-v1";
+const Sync = { cfg: null, busy: false, lastTry: 0 };
+try { Sync.cfg = JSON.parse(lsGet(SYNC_KEY) || "null"); } catch (e) { Sync.cfg = null; }
+Sync.cfg = Object.assign({ url: HOME_SERVER, on: true, sent: {}, upTo: 0 }, Sync.cfg || {});
+const syncSave = () => lsSet(SYNC_KEY, JSON.stringify(Sync.cfg));
+const strHash = (str) => { let x = 5381; for (let i = 0; i < str.length; i++) x = (x * 33 + str.charCodeAt(i)) | 0; return (x >>> 0).toString(36) + "." + str.length; };
+const pendingAnswers = () => allAnswers().filter((x) => x.t > (Sync.cfg.upTo || 0));
+async function syncNow(why) {
+  if (!OFFLINE_BUILD || Sync.busy || !Sync.cfg.on || !Sync.cfg.url) return 0;
+  if (why !== "manual" && (!navigator.onLine || Date.now() - Sync.lastTry < 30000)) return 0;
+  Sync.busy = true; Sync.lastTry = Date.now(); fillSyncBox();
+  let restored = false, added = 0;
+  try {
+    // Only the days that changed since the last send; the hashes are taken now, so answers given meanwhile go next time.
+    const answers = {}, hashes = {};
+    for (const d of Object.keys(Hist.days)) { const hsh = strHash(JSON.stringify(Hist.days[d])); if (Sync.cfg.sent[d] !== hsh) { answers[d] = Hist.days[d].slice(); hashes[d] = hsh; } }
+    const upTo = Math.max(0, ...allAnswers().map((x) => x.t));
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 8000);
+    let r;
+    try {
+      r = await fetch(Sync.cfg.url.replace(/\/+$/, "") + "/mil-frases/sync", {
+        method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ v: 1, progress: S, answers }),
+        cache: "no-store", signal: ctrl.signal, targetAddressSpace: "local" });
+    } finally { clearTimeout(timer); }
+    if (!r.ok) throw Object.assign(new Error("server " + r.status), { status: r.status });
+    const res = await r.json();
+    if (res.progress && res.progress.c) {
+      const before = JSON.stringify(S);
+      S = merge(res.progress, S);
+      if (JSON.stringify(S) !== before) { lsSet("mil-frases-v1", JSON.stringify(S)); restored = true; }
+    }
+    Object.assign(Sync.cfg.sent, hashes);
+    Sync.cfg.upTo = Math.max(Sync.cfg.upTo || 0, upTo);
+    added = res.added || 0;
+    Sync.cfg.at = Date.now(); Sync.cfg.error = null;
+  } catch (e) {
+    Sync.cfg.error = e && e.status ? "The computer answered with an error. It will try again next time."
+      : "Couldn't reach the computer. It sends by itself when you're on the home Wi-Fi and the computer is on.";
+    Sync.cfg.errorAt = Date.now();
+  } finally {
+    Sync.busy = false; syncSave(); fillSyncBox(); fillPending();
+    if (restored && SENT.length && location.hash !== "#play") route();
+  }
+  return added;
+}
+function syncStatusText() {
+  const c = Sync.cfg;
+  if (Sync.busy) return "Sending…";
+  if (c.error && (!c.at || (c.errorAt || 0) > c.at)) return c.error;
+  if (c.at) { const d = new Date(c.at); return `Last sent ${dayNum(c.at) === today() ? "today" : d.toLocaleDateString()} at ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`; }
+  return "Not sent yet.";
+}
+const SyncUI = { box: null };
+function renderSyncBox() { SyncUI.box = h("div", { class: "sync-box", id: "sync-box" }); fillSyncBox(); return SyncUI.box; }
+function fillSyncBox() {
+  const box = SyncUI.box; if (!box || (!box.isConnected && box.childElementCount)) return;
+  const c = Sync.cfg, st = syncStatusText(), bad = c.error && st === c.error;
+  const on = h("input", { type: "checkbox", id: "sync-on" }); on.checked = c.on !== false;
+  on.addEventListener("change", () => { c.on = on.checked; syncSave(); if (on.checked) syncNow("manual"); });
+  const url = h("input", { class: "txt-in", type: "url", id: "sync-url", autocomplete: "off", autocapitalize: "off", spellcheck: "false" }); url.value = c.url;
+  const saveUrl = h("button", { class: "btn small", type: "button", onclick: () => { const v = url.value.trim() || HOME_SERVER; if (!/^https?:\/\/[^/\s]+/.test(v)) { toast("That doesn't look like an address."); return; } c.url = v; syncSave(); syncNow("manual"); } }, "Save");
+  box.replaceChildren(h("b", {}, "Send to Claude's computer"),
+    h("p", { class: "note", style: "margin:0" }, "Your progress and every answer go to the home computer by themselves whenever you're on the home Wi-Fi: when you open the app, and after each round. The first time, Chrome asks to allow access to devices on your local network: tap Allow."),
+    h("p", { class: "note" + (bad ? " err" : ""), style: "margin:0", "aria-live": "polite" }, st),
+    h("label", { for: "sync-on" }, "Send by itself", on),
+    h("div", { class: "row" },
+      h("button", { class: "btn small", type: "button", disabled: Sync.busy, onclick: async () => { const n = await syncNow("manual"); if (!Sync.cfg.error) toast(n ? `Sent ${n} new answer${n === 1 ? "" : "s"}.` : "Sent. The computer already had everything."); } }, "Send now")),
+    h("label", { for: "sync-url", class: "note" }, "Computer's address"), h("div", { class: "row", style: "flex-wrap:nowrap" }, url, saveUrl));
+}
+
+/* Copy for Claude: when the computer can't be reached, the waiting answers can still be copied and pasted into the chat. */
 function claudeBundle(list) {
   const days = {}; for (const x of list) (days[dayKey(dayNum(x.t))] = days[dayKey(dayNum(x.t))] || []).push(x);
   const seen = Object.keys(S.c).filter((id) => BYID[id]).length;
@@ -507,125 +580,20 @@ async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
   try { const ta = h("textarea", { style: "position:fixed;top:0;left:0;opacity:0" }); ta.value = text; document.body.append(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; } catch (e) { return false; }
 }
-function renderCopyCard() {
-  if (Sync.cfg && Sync.cfg.token) return null;                         // sending by itself already
-  const list = newAnswers(); if (!list.length) return null;
-  const btn = h("button", { class: "btn primary", type: "button" }, "Copy for Claude");
-  btn.addEventListener("click", async () => {
-    if (!(await copyText(claudeBundle(list)))) { toast("Couldn't copy. Try again."); return; }
-    lsSet(COPIED_KEY, String(Math.max(...list.map((x) => x.t))));
-    toast(`Copied ${list.length} answer${list.length === 1 ? "" : "s"}. Paste them into your chat with Claude.`);
-    renderHome();
-  });
-  return h("section", { class: "card" }, h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap" },
-    h("div", {}, h("b", {}, "Send to Claude"), h("div", { class: "note" }, `${list.length} new answer${list.length === 1 ? "" : "s"}. Tap, then paste into your chat with Claude.`)), btn));
-}
-
-/* ---------- offline app: send progress and every answer to a private GitHub repo, so Claude can read them ---------- */
-/* Settings → "Send my data to Claude". It uses a fine-grained GitHub token that can only read and write that one repo; the token stays on this phone.
-   Repo layout: progress.json (the same object as S) and answers/<YYYY-MM-DD>.json ({ e: [...] }, like the Claude version's answer log). */
-const SYNC_KEY = "mil-sync-v1";
-const Sync = { cfg: null, busy: false, lastTry: 0 };
-try { Sync.cfg = JSON.parse(lsGet(SYNC_KEY) || "null"); } catch (e) { Sync.cfg = null; }
-const syncSave = () => lsSet(SYNC_KEY, JSON.stringify(Sync.cfg));
-const strHash = (str) => { let x = 5381; for (let i = 0; i < str.length; i++) x = (x * 33 + str.charCodeAt(i)) | 0; return (x >>> 0).toString(36) + "." + str.length; };
-const b64encode = (str) => { const b = new TextEncoder().encode(str); let bin = ""; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(bin); };
-const b64decode = (b64) => new TextDecoder().decode(Uint8Array.from(atob(String(b64).replace(/\s/g, "")), (c) => c.charCodeAt(0)));
-const onCellular = () => { const c = navigator.connection; return !!(c && c.type === "cellular"); };
-async function ghFile(path, method = "GET", body) {
-  const r = await fetch(`https://api.github.com/repos/${Sync.cfg.repo}/contents/${path}`, {
-    method, cache: "no-store", body: body ? JSON.stringify(body) : undefined,
-    headers: { Authorization: `Bearer ${Sync.cfg.token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
-  });
-  if (method === "GET" && r.status === 404) {
-    // 404 means "no such file" when the repo itself is reachable; check that once so a wrong repo name is reported properly
-    const repo = await fetch(`https://api.github.com/repos/${Sync.cfg.repo}`, { cache: "no-store", headers: { Authorization: `Bearer ${Sync.cfg.token}`, Accept: "application/vnd.github+json" } });
-    if (!repo.ok) { const err = new Error("repo " + repo.status); err.status = repo.status === 401 ? 401 : 404; throw err; }
-    return null;
-  }
-  if (!r.ok) { const err = new Error("github " + r.status); err.status = r.status; throw err; }
-  return r.json();
-}
-const readJSON = (file) => (file && file.content ? JSON.parse(b64decode(file.content)) : null);
-async function syncNow(why) {
-  if (!OFFLINE_BUILD || !Sync.cfg || !Sync.cfg.token || Sync.busy || !navigator.onLine) return;
-  if (why !== "manual") {
-    if (Sync.cfg.wifiOnly !== false && onCellular()) return;          // "Only on Wi-Fi"
-    if (Date.now() - Sync.lastTry < 30000) return;
-  }
-  Sync.busy = true; Sync.lastTry = Date.now(); fillSyncBox();
-  let restored = false, sentAnswers = 0;
-  try {
-    // Progress: merge with the repo's copy first (so a phone that lost its data gets it back), then send if anything is new.
-    const pf = await ghFile("progress.json"), remote = readJSON(pf);
-    if (remote) {
-      const before = JSON.stringify(S);
-      S = merge(remote, S);
-      if (JSON.stringify(S) !== before) { lsSet("mil-frases-v1", JSON.stringify(S)); restored = true; }
-    }
-    const mine = JSON.stringify(S);
-    if (!remote || mine !== JSON.stringify(merge(remote, blank()))) await ghFile("progress.json", "PUT", { message: `Progress ${dayKey(today())}`, content: b64encode(mine), sha: pf ? pf.sha : undefined });
-    // Answers: one file per day; only days that changed since the last send.
-    Sync.cfg.sent = Sync.cfg.sent || {};
-    for (const d of Object.keys(Hist.days).sort()) {
-      if (Sync.cfg.sent[d] === strHash(JSON.stringify(Hist.days[d]))) continue;
-      const af = await ghFile(`answers/${d}.json`), had = (readJSON(af) || {}).e || [];
-      const all = mergeEntries(had, Hist.days[d]);
-      if (JSON.stringify(all) !== JSON.stringify(had)) { await ghFile(`answers/${d}.json`, "PUT", { message: `Answers ${d}`, content: b64encode(JSON.stringify({ e: all })), sha: af ? af.sha : undefined }); sentAnswers += all.length - had.length; }
-      Hist.days[d] = all;
-      Sync.cfg.sent[d] = strHash(JSON.stringify(all));
-    }
-    saveHistLocal();
-    Sync.cfg.at = Date.now(); Sync.cfg.error = null;
-  } catch (e) {
-    const st = e && e.status;
-    Sync.cfg.error = st === 401 ? "GitHub refused the token (wrong or expired). Paste a new one."
-      : st === 403 ? "The token can't write to that repo. Give it Contents: Read and write."
-      : st === 404 ? `Can't find ${Sync.cfg.repo}. Check the name, and that the token includes that repo.`
-      : st === 409 || st === 422 ? "GitHub was busy saving. It will try again next time."
-      : "Couldn't reach GitHub. It will try again next time you're online.";
-    Sync.cfg.errorAt = Date.now();
-  } finally {
-    Sync.busy = false; syncSave(); fillSyncBox();
-    if (restored && SENT.length && location.hash !== "#play") route();
-  }
-  return sentAnswers;
-}
-function syncStatusText() {
-  const c = Sync.cfg;
-  if (Sync.busy) return "Sending…";
-  if (c && c.error && (!c.at || (c.errorAt || 0) > c.at)) return c.error;
-  if (c && c.at) { const d = new Date(c.at), sameDay = dayNum(c.at) === today(); return `Last sent ${sameDay ? "today" : d.toLocaleDateString()} at ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`; }
-  return "Not sent yet.";
-}
-const SyncUI = { box: null };
-function renderSyncBox() { SyncUI.box = h("div", { class: "sync-box", id: "sync-box" }); fillSyncBox(); return SyncUI.box; }
-function fillSyncBox() {
-  const box = SyncUI.box; if (!box || !box.isConnected && box.childElementCount) return;
-  const intro = h("p", { class: "note", style: "margin:0" }, "Optional. The Copy for Claude button on the home screen needs no setup. With a one-time GitHub key instead, your progress and every answer go by themselves to a private GitHub repo when you open the app (and after each round), and Claude reads them from there. The key stays on this phone.");
-  if (!Sync.cfg || !Sync.cfg.token) {
-    const repo = h("input", { class: "txt-in", type: "text", id: "sync-repo", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-label": "Repo" });
-    repo.value = (Sync.cfg && Sync.cfg.repo) || "dallasfrankel/mil-frases-data";
-    const tok = h("input", { class: "txt-in", type: "password", id: "sync-token", autocomplete: "off", placeholder: "github_pat_…", "aria-label": "GitHub token" });
-    const go = h("button", { class: "btn small primary", type: "button" }, "Save and send now");
-    go.addEventListener("click", async () => {
-      if (!/^[\w.-]+\/[\w.-]+$/.test(repo.value.trim()) || !tok.value.trim()) { toast("Fill in the repo (name/repo) and the token."); return; }
-      Sync.cfg = { repo: repo.value.trim(), token: tok.value.trim(), wifiOnly: true, sent: {} }; syncSave();
-      await syncNow("manual"); if (!Sync.cfg.error) toast("Sent to your repo.");
-    });
-    box.replaceChildren(h("b", {}, "Send to Claude by itself"), intro,
-      h("label", { for: "sync-repo", class: "note" }, "Repo"), repo, h("label", { for: "sync-token", class: "note" }, "Token"), tok, h("div", { class: "row" }, go));
-    return;
-  }
-  const wifi = h("input", { type: "checkbox", id: "sync-wifi" }); wifi.checked = Sync.cfg.wifiOnly !== false;
-  wifi.addEventListener("change", () => { Sync.cfg.wifiOnly = wifi.checked; syncSave(); });
-  const st = syncStatusText(), bad = Sync.cfg.error && st === Sync.cfg.error;
-  box.replaceChildren(h("b", {}, "Send to Claude by itself"), intro,
-    h("p", { class: "note" + (bad ? " err" : ""), style: "margin:0", "aria-live": "polite" }, `To ${Sync.cfg.repo}. ${st}`),
-    h("label", { for: "sync-wifi" }, "Only on Wi-Fi", wifi),
+/* Home screen: shows only when answers are waiting and the last try didn't reach the computer. */
+const PendUI = { el: null };
+function renderPendingCard() { PendUI.el = h("div", { id: "pending", style: "display:contents" }); fillPending(); return PendUI.el; }
+function fillPending() {
+  const el = PendUI.el; if (!el || !el.isConnected && el.childElementCount) return;
+  const list = pendingAnswers();
+  if (!list.length || Sync.busy || !Sync.cfg.on || !Sync.cfg.error) { el.replaceChildren(); return; }
+  const n = list.length;
+  el.replaceChildren(h("section", { class: "card" },
+    h("div", {}, h("b", {}, `${n} answer${n === 1 ? "" : "s"} waiting for the computer`),
+      h("div", { class: "note" }, "They go by themselves next time you're on the home Wi-Fi. Or copy them and paste them into your chat with Claude.")),
     h("div", { class: "row" },
-      h("button", { class: "btn small", type: "button", disabled: Sync.busy, onclick: async () => { const n = await syncNow("manual"); if (!Sync.cfg.error) toast(n ? `Sent (${n} new answer${n === 1 ? "" : "s"}).` : "Sent. Everything was already there."); } }, "Send now"),
-      h("button", { class: "btn small", type: "button", onclick: () => { Sync.cfg.token = ""; Sync.cfg.error = null; syncSave(); fillSyncBox(); } }, "Remove the token")));
+      h("button", { class: "btn small primary", type: "button", onclick: () => syncNow("manual") }, "Try again"),
+      h("button", { class: "btn small", type: "button", onclick: async () => { if (await copyText(claudeBundle(list))) toast(`Copied ${n} answer${n === 1 ? "" : "s"}. Paste them into your chat with Claude.`); else toast("Couldn't copy. Try again."); } }, "Copy for Claude"))));
 }
 
 /* ---------- top pill ---------- */
@@ -651,7 +619,7 @@ function renderHome() {
     h("div", { class: "row", style: "justify-content:space-between" }, h("b", {}, "Install Mil Frases"),
       h("button", { class: "btn primary small", type: "button", onclick: async () => { const p = installPrompt; installPrompt = null; try { await p.prompt(); } catch (e) {} renderHome(); } }, "Install")),
     h("p", { class: "note", style: "margin:0" }, "Adds it to your home screen and keeps it working with no internet.")) : null;
-  $("#view").replaceChildren(...[todayCard, installCard, OFFLINE_BUILD ? renderCopyCard() : null, ...renderStats(), renderMixups(), renderSettings()].filter(Boolean));
+  $("#view").replaceChildren(...[todayCard, installCard, OFFLINE_BUILD ? renderPendingCard() : null, ...renderStats(), renderMixups(), renderSettings()].filter(Boolean));
 }
 
 function renderStats() {
