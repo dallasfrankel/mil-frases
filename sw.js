@@ -1,5 +1,5 @@
-// Mil Frases offline cache, version e888c816ef
-const CACHE = "mil-frases-e888c816ef";
+// Mil Frases offline cache, version a07eececea
+const CACHE = "mil-frases-a07eececea";
 const CORE = ["./", "./index.html", "./sentences.json", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {

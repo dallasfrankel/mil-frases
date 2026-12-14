@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="e888c816ef">
+<meta name="mil-version" content="a07eececea">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -502,22 +502,62 @@ const allAnswers = () => Object.keys(Hist.days).sort().flatMap((d) => Hist.days[
 
 /* ---------- offline app: send progress and every answer to Claude's computer (server/server.mjs, through a Cloudflare tunnel) ---------- */
 /* Whenever there's internet the app posts to the computer by itself: when it opens, comes back to the front, gets back online,
-   and after each round. Offline, the answers wait on the phone and go next time. The tunnel's address changes when it restarts,
-   so the computer publishes the current one on the app repo's `tunnel` branch and the app looks it up there when the old one fails.
-   The phone sends its own random key; the computer only accepts the first phone it saw. It answers with its merged progress,
-   so a phone that lost its data gets it back. */
+   and after each round. Offline, the answers wait on the phone and go next time. The computer answers with its merged progress,
+   so a phone that lost its data gets it back.
+   Security:
+   - The tunnel's address changes when it restarts. The computer publishes the current one on the app repo's `tunnel` branch,
+     signed with a key only the computer holds; the app uses an address only if that signature checks out against
+     ENDPOINT_PUBKEY below.
+   - The phone has its own ECDSA key pair, made in this browser and kept in IndexedDB. The private half is non-extractable, so it
+     can't be read out, not even by this page. Every send is signed over a timestamp, a one-time nonce and the data. The computer
+     accepts only the phone it paired with, during a pairing window it opens itself. */
+const ENDPOINT_PUBKEY = {"kty": "EC", "crv": "P-256", "x": "AX0-hlzwke8YImHfKz0OqtNDOqrZBcijb_JbfFgN3Ag", "y": "VFz08En3rr2NTLTfQOH7danpDXsCdOzj6zNW9v1rtas"};
 const ENDPOINT_SOURCES = [
   ["https://api.github.com/repos/dallasfrankel/mil-frases/contents/endpoint.json?ref=tunnel", { Accept: "application/vnd.github.raw+json" }],
   ["https://raw.githubusercontent.com/dallasfrankel/mil-frases/tunnel/endpoint.json", {}],
 ];
-const SYNC_KEY = "mil-sync-v3";
+const SYNC_KEY = "mil-sync-v4";
 const Sync = { cfg: null, busy: false, lastTry: 0 };
 try { Sync.cfg = JSON.parse(lsGet(SYNC_KEY) || "null"); } catch (e) { Sync.cfg = null; }
 Sync.cfg = Object.assign({ url: "", on: true, sent: {}, upTo: 0 }, Sync.cfg || {});
-function deviceKey() {
-  let k = lsGet("mil-device-key");
-  if (!k) { const b = crypto.getRandomValues(new Uint8Array(24)); k = btoa(String.fromCharCode(...b)).replace(/[+/=]/g, (c) => ({ "+": "-", "/": "_", "=": "" }[c])); lsSet("mil-device-key", k); }
-  return k;
+const syncSave = () => lsSet(SYNC_KEY, JSON.stringify(Sync.cfg));
+const strHash = (str) => { let x = 5381; for (let i = 0; i < str.length; i++) x = (x * 33 + str.charCodeAt(i)) | 0; return (x >>> 0).toString(36) + "." + str.length; };
+const b64u = {
+  enc: (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/[+/=]/g, (c) => ({ "+": "-", "/": "_", "=": "" }[c])),
+  dec: (str) => Uint8Array.from(atob(str.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (str.length % 4)) % 4)), (c) => c.charCodeAt(0)),
+};
+function keyDb() {
+  return new Promise((res, rej) => { const r = indexedDB.open("mil-frases-keys", 1); r.onupgradeneeded = () => r.result.createObjectStore("k"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+}
+async function keyDbDo(mode, fn) {
+  const db = await keyDb();
+  return new Promise((res, rej) => { const req = fn(db.transaction("k", mode).objectStore("k")); req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
+}
+let deviceKeysP = null;
+function deviceKeys() {
+  return (deviceKeysP = deviceKeysP || (async () => {
+    let kp = await keyDbDo("readonly", (st) => st.get("device"));
+    if (!kp) {
+      kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);   // private half non-extractable
+      await keyDbDo("readwrite", (st) => st.put(kp, "device"));
+    }
+    const j = await crypto.subtle.exportKey("jwk", kp.publicKey);
+    return { kp, pub: { kty: j.kty, crv: j.crv, x: j.x, y: j.y } };
+  })().catch((e) => { deviceKeysP = null; throw e; }));
+}
+async function signedBody(data) {
+  const { kp, pub } = await deviceKeys();
+  const ts = Date.now(), nonce = b64u.enc(crypto.getRandomValues(new Uint8Array(18)));
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, kp.privateKey, new TextEncoder().encode(`${ts}\n${nonce}\n${data}`));
+  return JSON.stringify({ auth: { pub, ts, nonce, sig: b64u.enc(sig) }, data });
+}
+async function endpointOk(j) {
+  if (!j || typeof j.url !== "string" || typeof j.at !== "string" || typeof j.sig !== "string") return false;
+  if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(j.url)) return false;          // only ever a Cloudflare tunnel address
+  try {
+    const key = await crypto.subtle.importKey("jwk", ENDPOINT_PUBKEY, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, b64u.dec(j.sig), new TextEncoder().encode(`${j.url}\n${j.at}`));
+  } catch (e) { return false; }
 }
 async function findServer() {
   for (const [src, headers] of ENDPOINT_SOURCES) {
@@ -525,17 +565,15 @@ async function findServer() {
       const r = await fetch(src, { cache: "no-store", headers, signal: AbortSignal.timeout(6000) });
       if (!r.ok) continue;
       const j = await r.json();
-      if (j && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(j.url)) return j.url;     // only ever a Cloudflare tunnel address
+      if (await endpointOk(j)) return j.url;
     } catch (e) {}
   }
   return "";
 }
-async function postSync(url, body) {
-  try { return await fetch(url + "/mil-frases/sync", { method: "POST", headers: { "Content-Type": "text/plain" }, body, cache: "no-store", signal: AbortSignal.timeout(10000) }); }
+async function postSync(url, data) {
+  try { return await fetch(url + "/mil-frases/sync", { method: "POST", headers: { "Content-Type": "text/plain" }, body: await signedBody(data), cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(10000) }); }
   catch (e) { return null; }
 }
-const syncSave = () => lsSet(SYNC_KEY, JSON.stringify(Sync.cfg));
-const strHash = (str) => { let x = 5381; for (let i = 0; i < str.length; i++) x = (x * 33 + str.charCodeAt(i)) | 0; return (x >>> 0).toString(36) + "." + str.length; };
 const pendingAnswers = () => allAnswers().filter((x) => x.t > (Sync.cfg.upTo || 0));
 const APP_VERSION = (document.querySelector('meta[name="mil-version"]') || {}).content || "";
 async function syncNow(why) {
@@ -548,7 +586,7 @@ async function syncNow(why) {
     const answers = {}, hashes = {};
     for (const d of Object.keys(Hist.days)) { const hsh = strHash(JSON.stringify(Hist.days[d])); if (Sync.cfg.sent[d] !== hsh) { answers[d] = Hist.days[d].slice(); hashes[d] = hsh; } }
     const upTo = Math.max(0, ...allAnswers().map((x) => x.t));
-    const body = JSON.stringify({ v: 1, key: deviceKey(), progress: S, answers });
+    const body = JSON.stringify({ v: 1, progress: S, answers });
     // The last address first; if it's gone (the tunnel restarted), look up the current one and try that.
     let r = Sync.cfg.url ? await postSync(Sync.cfg.url, body) : null;
     if (!r || r.status === 404 || r.status >= 500) {
@@ -556,7 +594,7 @@ async function syncNow(why) {
       if (fresh && fresh !== Sync.cfg.url) { Sync.cfg.url = fresh; r = await postSync(fresh, body); }
     }
     if (!r) throw new Error("unreachable");
-    if (!r.ok) throw Object.assign(new Error("server " + r.status), { status: r.status });
+    if (!r.ok) { let why = ""; try { why = (await r.json()).error || ""; } catch (e) {} throw Object.assign(new Error("server " + r.status), { status: r.status, why }); }
     const res = await r.json();
     if (res.progress && res.progress.c) {
       const before = JSON.stringify(S);
@@ -568,7 +606,8 @@ async function syncNow(why) {
     added = res.added || 0;
     Sync.cfg.at = Date.now(); Sync.cfg.error = null;
   } catch (e) {
-    Sync.cfg.error = e && e.status === 403 ? "The computer doesn't know this phone, so it refused the answers. Tell Claude."
+    Sync.cfg.error = e && e.status === 403 && e.why === "unknown phone" ? "The computer doesn't know this phone, so it refused the answers. Tell Claude."
+      : e && e.status === 403 ? "The computer refused the answers. Check the phone's date and time are set automatically."
       : e && e.status ? "The computer answered with an error. It will try again next time."
       : "Couldn't reach Claude's computer (no internet, or the computer is off). The answers wait here and go next time.";
     Sync.cfg.errorAt = Date.now();

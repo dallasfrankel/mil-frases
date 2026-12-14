@@ -1,20 +1,25 @@
-// Mil Frases home server: the installed app on the phone sends its progress and every answer here
-// (through the Cloudflare tunnel, server/tunnel.mjs) whenever it has internet, so Claude can read them on this computer.
+// Mil Frases server: the installed app on the phone sends its progress and every answer here (through the Cloudflare
+// tunnel, server/tunnel.mjs) whenever it has internet, so Claude can read them on this computer.
 //
-//   POST /mil-frases/sync   body (text/plain JSON): { v: 1, key, progress: {...}, answers: { "YYYY-MM-DD": [entry, ...] } }
-//                           `key` is the phone's own random key: the first phone to send is remembered in keys.json
-//                           and every other key is refused (403), since the tunnel's address is public.
-//                           → { ok: true, progress: <merged progress>, days: { "YYYY-MM-DD": count } }
+//   POST /mil-frases/sync   body (text/plain JSON): { auth: { pub, ts, nonce, sig }, data: "<JSON string>" }
+//        data = { v: 1, progress: {...}, answers: { "YYYY-MM-DD": [entry, ...] } }
+//        pub  = the phone's ECDSA P-256 public key (JWK); its private half never leaves the phone's browser.
+//        sig  = ECDSA-SHA256 over `${ts}\n${nonce}\n${data}` (raw r||s, base64url). ts within ±10 minutes and a nonce
+//               used once stop replays. Only a paired key may send.
+//        → { ok: true, progress: <merged progress>, days: { "YYYY-MM-DD": count }, added }
 //   GET  /mil-frases/ping   → { ok: true }
 //
-// Data lands in DATA_DIR (default ~/code/mil-frases-data, outside the public app repo):
-//   progress.json                 the app's progress, merged card by card (newest change wins)
-//   answers/YYYY-MM-DD.json       { e: [...] } every answer that day, merged (never loses one)
-//   sync.log                      one line per sync (and per refused key)
-//   keys.json                     the phone(s) allowed to send
-// Run: node server/server.mjs   (PORT, HOST, DATA_DIR and ALLOW_ORIGINS can be set in the environment)
+// Pairing: the first phone key is accepted only while pairing is open, i.e. keys.json is empty and pairing.json says
+// { "until": <ISO time> } in the future. The first pairing closes it. To let in a new phone (a reinstall), write a new
+// pairing.json; to drop the old one, empty keys.json.
+//
+// Data lands in DATA_DIR (default ~/code/mil-frases-data, outside the public app repo; folder 700, files 600):
+//   progress.json, answers/YYYY-MM-DD.json ({ e: [...] }), sync.log, keys.json, pairing.json
+// Everything that comes in is checked and rebuilt from known fields only, with size caps, before it is saved.
+// Run: node server/server.mjs   (PORT, HOST, DATA_DIR, ALLOW_ORIGINS can be set in the environment)
 import http from "node:http";
-import { mkdirSync, readFileSync, writeFileSync, renameSync, appendFileSync, existsSync } from "node:fs";
+import crypto from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync, renameSync, appendFileSync, existsSync, chmodSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 
@@ -22,83 +27,164 @@ const PORT = +(process.env.PORT || 8790);
 const HOST = process.env.HOST || "127.0.0.1";               // only the tunnel (on this computer) talks to it
 const DATA_DIR = process.env.DATA_DIR || join(homedir(), "code", "mil-frases-data");
 const ALLOW = (process.env.ALLOW_ORIGINS || "https://dallasfrankel.github.io").split(",").map((s) => s.trim()).filter(Boolean);
-const MAX_BODY = 8 * 1024 * 1024;
-mkdirSync(join(DATA_DIR, "answers"), { recursive: true });
+const MAX_BODY = 2 * 1024 * 1024;
+const MAX_SKEW = 10 * 60 * 1000;
+mkdirSync(join(DATA_DIR, "answers"), { recursive: true, mode: 0o700 });
+try { chmodSync(DATA_DIR, 0o700); chmodSync(join(DATA_DIR, "answers"), 0o700); } catch {}
 
 const readJSON = (file, fallback) => { try { return JSON.parse(readFileSync(file, "utf8")); } catch { return fallback; } };
-const writeJSON = (file, data) => { const tmp = file + ".tmp"; writeFileSync(tmp, JSON.stringify(data)); renameSync(tmp, file); };
-/* The first key that sends is this phone's; after that only known keys may send. */
-function keyAllowed(key) {
-  if (typeof key !== "string" || key.length < 20 || key.length > 200) return false;
-  const file = join(DATA_DIR, "keys.json"), k = readJSON(file, { keys: [] });
-  if (!k.keys.length) { k.keys.push({ key, added: new Date().toISOString() }); writeJSON(file, k); log("first phone paired"); return true; }
-  return k.keys.some((x) => x.key === key);
+const writeJSON = (file, data) => { const tmp = file + ".tmp"; writeFileSync(tmp, JSON.stringify(data), { mode: 0o600 }); renameSync(tmp, file); };
+const log = (line) => appendFileSync(join(DATA_DIR, "sync.log"), `${new Date().toISOString()} ${line}\n`, { mode: 0o600 });
+
+/* ---------- checking what comes in: rebuild from known fields, drop anything else ---------- */
+const isDay = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
+const isId = (id) => typeof id === "string" && /^f\d{3,6}$/.test(id);
+const num = (x, lo, hi) => (typeof x === "number" && Number.isFinite(x) && x >= lo && x <= hi ? x : null);
+const SITUATIONS = new Set(["newRight", "newWrong", "right1", "right2", "right3", "right4", "wrong", "checkup", "wrongMastered"]);
+function cleanProgress(p) {
+  if (!p || typeof p !== "object") return null;
+  const out = { v: 1, c: {}, log: {}, set: {}, st: num(p.st, 0, 1e14) || 0 };
+  for (const [id, c] of Object.entries(p.c || {}).slice(0, 20000)) {
+    if (!isId(id) || !Array.isArray(c)) continue;
+    const n = c.slice(0, 7).map((x) => num(x, -1e14, 1e14));
+    if (n.length < 6 || n.some((x) => x === null)) continue;
+    out.c[id] = n.length === 7 && SITUATIONS.has(c[7]) ? [...n, c[7]] : n;     // [mastery, due, seen, right, wrong, changed, review day, situation]
+  }
+  for (const [d, l] of Object.entries(p.log || {}).slice(0, 5000)) {
+    if (!isDay(d) || !Array.isArray(l)) continue;
+    out.log[d] = [0, 1, 2].map((i) => num(l[i], 0, 1e6) || 0);
+  }
+  for (const [k, v] of Object.entries(p.set || {}).slice(0, 40)) {
+    if (!/^[A-Za-z]{1,20}$/.test(k)) continue;
+    if (typeof v === "boolean" || num(v, -1e6, 1e6) !== null || (typeof v === "string" && v.length <= 40)) out.set[k] = v;
+    else if (Array.isArray(v)) { if (v.length <= 10 && v.every((x) => num(x, 0, 100000) !== null)) out.set[k] = v.slice(); }
+    else if (v && typeof v === "object" && !Array.isArray(v)) {
+      const o = {}; for (const [kk, vv] of Object.entries(v).slice(0, 40)) if (/^[A-Za-z0-9]{1,20}$/.test(kk) && num(vv, 0, 100000) !== null) o[kk] = vv;
+      out.set[k] = o;
+    }
+  }
+  return out;
 }
-const recent = [];
-function tooMany() { const now = Date.now(); while (recent.length && now - recent[0] > 60000) recent.shift(); recent.push(now); return recent.length > 30; }
-const log = (line) => appendFileSync(join(DATA_DIR, "sync.log"), `${new Date().toISOString()} ${line}\n`);
+const KINDS = new Set(["first", "near", "spanish", "retry"]);
+function cleanEntry(x) {
+  if (!x || typeof x !== "object" || num(x.t, 1e12, 1e14) === null || !isId(x.id) || !KINDS.has(x.k)) return null;
+  const e = { t: x.t, id: x.id, a: typeof x.a === "string" ? x.a.slice(0, 80) : "", ok: x.ok ? 1 : 0, k: x.k, m: x.m === "choice" ? "choice" : "type" };
+  if (num(x.off, 1, 10) !== null) e.off = x.off;
+  if (x.dk) e.dk = 1;
+  if (x.ov) e.ov = 1;
+  return e;
+}
 
 /* Same rules as the app's own merge: per card the newest change wins (card[5] = last change ms);
    per day the log keeps the larger counts; settings come from whichever side saved last (st). */
 function mergeProgress(a, b) {
   const out = { v: 1, c: {}, log: {}, set: {}, st: 0 };
   for (const src of [a, b]) {
-    if (!src || typeof src !== "object") continue;
-    for (const [id, c] of Object.entries(src.c || {})) if (Array.isArray(c) && (!out.c[id] || (c[5] || 0) > (out.c[id][5] || 0))) out.c[id] = c;
-    for (const [d, l] of Object.entries(src.log || {})) { const cur = out.log[d] || [0, 0, 0]; out.log[d] = [0, 1, 2].map((i) => Math.max(cur[i] || 0, (l && l[i]) || 0)); }
+    if (!src) continue;
+    for (const [id, c] of Object.entries(src.c || {})) if (!out.c[id] || (c[5] || 0) > (out.c[id][5] || 0)) out.c[id] = c;
+    for (const [d, l] of Object.entries(src.log || {})) { const cur = out.log[d] || [0, 0, 0]; out.log[d] = [0, 1, 2].map((i) => Math.max(cur[i] || 0, l[i] || 0)); }
   }
   const newer = ((b && b.st) || 0) > ((a && a.st) || 0) ? b : a;
   out.set = (newer && newer.set) || (a && a.set) || (b && b.set) || {}; out.st = (newer && newer.st) || 0;
   return out;
 }
 const entryKey = (x) => `${x.t}:${x.id}:${x.k}`;
-function mergeEntries(a, b) { const m = new Map(); for (const x of [...(a || []), ...(b || [])]) if (x && typeof x === "object" && x.t && x.id) m.set(entryKey(x), x); return [...m.values()].sort((x, y) => x.t - y.t); }
+function mergeEntries(a, b) { const m = new Map(); for (const x of [...(a || []), ...(b || [])]) m.set(entryKey(x), x); return [...m.values()].sort((x, y) => x.t - y.t).slice(-5000); }
+
+/* ---------- who may send: a paired phone key, a fresh timestamp, a nonce never seen before, a valid signature ---------- */
+const keysFile = join(DATA_DIR, "keys.json"), pairingFile = join(DATA_DIR, "pairing.json");
+const samePub = (a, b) => a && b && a.x === b.x && a.y === b.y;
+const nonces = new Map();
+function checkAuth(auth, data, who, ua) {
+  if (!auth || typeof auth !== "object" || typeof data !== "string") return "bad request";
+  const { pub, ts, nonce, sig } = auth;
+  if (!pub || pub.kty !== "EC" || pub.crv !== "P-256" || typeof pub.x !== "string" || typeof pub.y !== "string") return "bad key";
+  if (typeof ts !== "number" || Math.abs(Date.now() - ts) > MAX_SKEW) return "stale or future timestamp";
+  if (typeof nonce !== "string" || !/^[A-Za-z0-9_-]{16,64}$/.test(nonce) || nonces.has(nonce)) return "reused nonce";
+  if (typeof sig !== "string" || sig.length > 200) return "bad signature";
+  let ok = false;
+  try {
+    const key = crypto.createPublicKey({ key: { kty: "EC", crv: "P-256", x: pub.x, y: pub.y }, format: "jwk" });
+    ok = crypto.verify("sha256", Buffer.from(`${ts}\n${nonce}\n${data}`), { key, dsaEncoding: "ieee-p1363" }, Buffer.from(sig, "base64url"));
+  } catch { ok = false; }
+  if (!ok) return "bad signature";
+  const now = Date.now(); for (const [n, t] of nonces) if (now - t > 2 * MAX_SKEW) nonces.delete(n); nonces.set(nonce, now);
+  const k = readJSON(keysFile, { keys: [] });
+  if (k.keys.some((x) => samePub(x.pub, pub))) return null;
+  const pairing = readJSON(pairingFile, null);
+  if (!k.keys.length && pairing && Date.parse(pairing.until) > now) {
+    k.keys.push({ pub: { kty: "EC", crv: "P-256", x: pub.x, y: pub.y }, added: new Date().toISOString(), from: who, ua: String(ua || "").slice(0, 200) });
+    writeJSON(keysFile, k); writeJSON(pairingFile, { until: null, closed: new Date().toISOString() });
+    log(`paired a phone from ${who} (${String(ua || "").slice(0, 120)}); pairing closed`);
+    return null;
+  }
+  return "unknown phone";
+}
+
+/* ---------- limits: per address and overall, so a stranger can't flood the server or its log ---------- */
+const hits = new Map(), refusedLogged = new Map(); let allHits = [];
+function limited(who) {
+  const now = Date.now();
+  allHits = allHits.filter((t) => now - t < 60000); allHits.push(now);
+  const mine = (hits.get(who) || []).filter((t) => now - t < 60000); mine.push(now); hits.set(who, mine);
+  if (hits.size > 1000) for (const [k, v] of hits) if (!v.length || now - v[v.length - 1] > 60000) hits.delete(k);
+  return mine.length > 20 || allHits.length > 120;
+}
+function logRefused(who, why) {
+  const now = Date.now(), last = refusedLogged.get(who) || 0;
+  if (now - last > 10 * 60 * 1000) { refusedLogged.set(who, now); log(`${who} refused: ${why}`); }
+}
 
 function cors(req, res) {
   const origin = req.headers.origin;
   if (origin && (ALLOW.includes(origin) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin))) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-    res.setHeader("Access-Control-Allow-Private-Network", "true");   // Chrome's local-network preflight
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST");
     res.setHeader("Access-Control-Max-Age", "600");
   }
 }
-const send = (res, code, obj) => { res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(obj)); };
+const send = (res, code, obj) => {
+  res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" });
+  res.end(JSON.stringify(obj));
+};
 
 const server = http.createServer((req, res) => {
   cors(req, res);
   const path = (req.url || "").split("?")[0];
-  if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
+  const who = String(req.headers["cf-connecting-ip"] || req.socket.remoteAddress || "?").slice(0, 60);
   if (req.method === "GET" && path === "/mil-frases/ping") return send(res, 200, { ok: true });
   if (req.method !== "POST" || path !== "/mil-frases/sync") return send(res, 404, { ok: false });
-  if (tooMany()) return send(res, 429, { ok: false, error: "slow down" });
+  if (limited(who)) return send(res, 429, { ok: false, error: "slow down" });
+  if (+(req.headers["content-length"] || 0) > MAX_BODY) { send(res, 413, { ok: false }); return req.destroy(); }
   let size = 0; const chunks = [];
-  req.on("data", (c) => { size += c.length; if (size > MAX_BODY) { send(res, 413, { ok: false, error: "too big" }); req.destroy(); } else chunks.push(c); });
+  req.on("data", (c) => { size += c.length; if (size > MAX_BODY) { send(res, 413, { ok: false }); req.destroy(); } else chunks.push(c); });
   req.on("end", () => {
     if (res.writableEnded) return;
-    let body;
-    try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { return send(res, 400, { ok: false, error: "bad json" }); }
-    const who = req.headers["cf-connecting-ip"] || req.socket.remoteAddress;
-    if (!body || !keyAllowed(body.key)) { log(`${who} refused: unknown key`); return send(res, 403, { ok: false, error: "unknown phone" }); }
+    let outer, body;
+    try { outer = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { return send(res, 400, { ok: false }); }
+    const why = checkAuth(outer && outer.auth, outer && outer.data, who, req.headers["user-agent"]);
+    if (why) { logRefused(who, why); return send(res, 403, { ok: false, error: why === "unknown phone" ? "unknown phone" : "refused" }); }
+    try { body = JSON.parse(outer.data); } catch { return send(res, 400, { ok: false }); }
     try {
       const progFile = join(DATA_DIR, "progress.json");
-      const merged = mergeProgress(readJSON(progFile, null), body.progress);
+      const merged = mergeProgress(readJSON(progFile, null), cleanProgress(body && body.progress));
       writeJSON(progFile, merged);
       const days = {}; let added = 0;
-      for (const [d, list] of Object.entries(body.answers || {})) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !Array.isArray(list)) continue;   // day names only: never a path from the request
+      for (const [d, list] of Object.entries((body && body.answers) || {}).slice(0, 70)) {
+        if (!isDay(d) || !Array.isArray(list)) continue;   // day names only: never a path from the request
+        const clean = list.slice(0, 5000).map(cleanEntry).filter(Boolean);
         const file = join(DATA_DIR, "answers", d + ".json");
         const had = (readJSON(file, { e: [] }).e) || [];
-        const all = mergeEntries(had, list);
-        added += all.length - had.length;
+        const all = mergeEntries(had, clean);
+        added += Math.max(0, all.length - had.length);
         if (all.length !== had.length || !existsSync(file)) writeJSON(file, { e: all });
         days[d] = all.length;
       }
       log(`${who} cards=${Object.keys(merged.c).length} days=${Object.keys(days).join(",") || "-"} new_answers=${added}`);
       send(res, 200, { ok: true, progress: merged, days, added });
-    } catch (e) { log("error " + e.message); send(res, 500, { ok: false, error: "save failed" }); }
+    } catch (e) { log("error " + e.message); send(res, 500, { ok: false }); }
   });
 });
+server.headersTimeout = 20000; server.requestTimeout = 30000;
 server.listen(PORT, HOST, () => console.log(`Mil Frases server on ${HOST}:${PORT}, saving to ${DATA_DIR}`));
