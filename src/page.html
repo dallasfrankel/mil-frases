@@ -489,6 +489,38 @@ function persistHist(k) {
 }
 const allAnswers = () => Object.keys(Hist.days).sort().flatMap((d) => Hist.days[d]);
 
+/* ---------- offline app: "Copy for Claude" — no setup: one tap copies the answers since last time, then paste them into the chat ---------- */
+const COPIED_KEY = "mil-copied-v1";
+const newAnswers = () => { const since = +(lsGet(COPIED_KEY) || 0); return allAnswers().filter((x) => x.t > since); };
+function claudeBundle(list) {
+  const days = {}; for (const x of list) (days[dayKey(dayNum(x.t))] = days[dayKey(dayNum(x.t))] || []).push(x);
+  const seen = Object.keys(S.c).filter((id) => BYID[id]).length;
+  const lines = [`MIL FRASES for Claude · ${list.length} answers · mastery ${pctText(masteryPct())} · ${seen} sentences seen · ${streak()}-day streak`,
+    "time id ✓/✗ kind typed  (kind: first = first try, near = letters off, spanish, retry = end-of-round repeat; dontknow; counted = 'Count it')"];
+  for (const d of Object.keys(days).sort()) {
+    lines.push(d);
+    for (const x of days[d]) lines.push(`${new Date(x.t).toTimeString().slice(0, 5)} ${x.id} ${x.ok ? "✓" : "✗"} ${x.k}${x.off ? " off" + x.off : ""}${x.dk ? " dontknow" : ""}${x.ov ? " counted" : ""} ${x.a || "-"}`);
+  }
+  return lines.join("\n");
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  try { const ta = h("textarea", { style: "position:fixed;top:0;left:0;opacity:0" }); ta.value = text; document.body.append(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; } catch (e) { return false; }
+}
+function renderCopyCard() {
+  if (Sync.cfg && Sync.cfg.token) return null;                         // sending by itself already
+  const list = newAnswers(); if (!list.length) return null;
+  const btn = h("button", { class: "btn primary", type: "button" }, "Copy for Claude");
+  btn.addEventListener("click", async () => {
+    if (!(await copyText(claudeBundle(list)))) { toast("Couldn't copy. Try again."); return; }
+    lsSet(COPIED_KEY, String(Math.max(...list.map((x) => x.t))));
+    toast(`Copied ${list.length} answer${list.length === 1 ? "" : "s"}. Paste them into your chat with Claude.`);
+    renderHome();
+  });
+  return h("section", { class: "card" }, h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap" },
+    h("div", {}, h("b", {}, "Send to Claude"), h("div", { class: "note" }, `${list.length} new answer${list.length === 1 ? "" : "s"}. Tap, then paste into your chat with Claude.`)), btn));
+}
+
 /* ---------- offline app: send progress and every answer to a private GitHub repo, so Claude can read them ---------- */
 /* Settings → "Send my data to Claude". It uses a fine-grained GitHub token that can only read and write that one repo; the token stays on this phone.
    Repo layout: progress.json (the same object as S) and answers/<YYYY-MM-DD>.json ({ e: [...] }, like the Claude version's answer log). */
@@ -570,7 +602,7 @@ const SyncUI = { box: null };
 function renderSyncBox() { SyncUI.box = h("div", { class: "sync-box", id: "sync-box" }); fillSyncBox(); return SyncUI.box; }
 function fillSyncBox() {
   const box = SyncUI.box; if (!box || !box.isConnected && box.childElementCount) return;
-  const intro = h("p", { class: "note", style: "margin:0" }, "Your progress and every answer go to a private GitHub repo when you open the app (and after each round), so Claude can read them when you ask. The token stays on this phone.");
+  const intro = h("p", { class: "note", style: "margin:0" }, "Optional. The Copy for Claude button on the home screen needs no setup. With a one-time GitHub key instead, your progress and every answer go by themselves to a private GitHub repo when you open the app (and after each round), and Claude reads them from there. The key stays on this phone.");
   if (!Sync.cfg || !Sync.cfg.token) {
     const repo = h("input", { class: "txt-in", type: "text", id: "sync-repo", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-label": "Repo" });
     repo.value = (Sync.cfg && Sync.cfg.repo) || "dallasfrankel/mil-frases-data";
@@ -581,14 +613,14 @@ function fillSyncBox() {
       Sync.cfg = { repo: repo.value.trim(), token: tok.value.trim(), wifiOnly: true, sent: {} }; syncSave();
       await syncNow("manual"); if (!Sync.cfg.error) toast("Sent to your repo.");
     });
-    box.replaceChildren(h("b", {}, "Send my data to Claude"), intro,
+    box.replaceChildren(h("b", {}, "Send to Claude by itself"), intro,
       h("label", { for: "sync-repo", class: "note" }, "Repo"), repo, h("label", { for: "sync-token", class: "note" }, "Token"), tok, h("div", { class: "row" }, go));
     return;
   }
   const wifi = h("input", { type: "checkbox", id: "sync-wifi" }); wifi.checked = Sync.cfg.wifiOnly !== false;
   wifi.addEventListener("change", () => { Sync.cfg.wifiOnly = wifi.checked; syncSave(); });
   const st = syncStatusText(), bad = Sync.cfg.error && st === Sync.cfg.error;
-  box.replaceChildren(h("b", {}, "Send my data to Claude"), intro,
+  box.replaceChildren(h("b", {}, "Send to Claude by itself"), intro,
     h("p", { class: "note" + (bad ? " err" : ""), style: "margin:0", "aria-live": "polite" }, `To ${Sync.cfg.repo}. ${st}`),
     h("label", { for: "sync-wifi" }, "Only on Wi-Fi", wifi),
     h("div", { class: "row" },
@@ -619,7 +651,7 @@ function renderHome() {
     h("div", { class: "row", style: "justify-content:space-between" }, h("b", {}, "Install Mil Frases"),
       h("button", { class: "btn primary small", type: "button", onclick: async () => { const p = installPrompt; installPrompt = null; try { await p.prompt(); } catch (e) {} renderHome(); } }, "Install")),
     h("p", { class: "note", style: "margin:0" }, "Adds it to your home screen and keeps it working with no internet.")) : null;
-  $("#view").replaceChildren(...[todayCard, installCard, ...renderStats(), renderMixups(), renderSettings()].filter(Boolean));
+  $("#view").replaceChildren(...[todayCard, installCard, OFFLINE_BUILD ? renderCopyCard() : null, ...renderStats(), renderMixups(), renderSettings()].filter(Boolean));
 }
 
 function renderStats() {
