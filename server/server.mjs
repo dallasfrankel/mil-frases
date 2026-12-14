@@ -41,7 +41,7 @@ const log = (line) => appendFileSync(join(DATA_DIR, "sync.log"), `${new Date().t
 const isDay = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
 const isId = (id) => typeof id === "string" && /^f\d{3,6}$/.test(id);
 const num = (x, lo, hi) => (typeof x === "number" && Number.isFinite(x) && x >= lo && x <= hi ? x : null);
-const SITUATIONS = new Set(["newRight", "newWrong", "right1", "right2", "right3", "right4", "wrong", "checkup", "wrongMastered"]);
+const SITUATIONS = new Set(["newRight", "newWrong", "right1", "right2", "right3", "right4", "wrong", "checkup", "wrongMastered", "manual"]);
 function cleanProgress(p) {
   if (!p || typeof p !== "object") return null;
   const out = { v: 1, c: {}, log: {}, set: {}, st: num(p.st, 0, 1e14) || 0 };

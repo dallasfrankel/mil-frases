@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B7A57">
 <meta name="mil-offline" content="1">
-<meta name="mil-version" content="1d6f327af4">
+<meta name="mil-version" content="eb8a721a3d">
 <meta name="description" content="Brazilian Portuguese sentences, fill in the blank, with spaced repetition. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -202,6 +202,11 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .sheet.good .lbl { color: var(--good); }
 .sheet.bad .lbl { color: var(--bad); }
 .sheet .next-info { font-size: 13px; color: var(--muted); }
+/* Your own call on a sentence: not mastered / mastered / when it comes back */
+.sched { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.chip-btn, .chip-sel { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; min-height: 36px; cursor: pointer; }
+.chip-btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.chip-sel { max-width: 46%; }
 .sheet .btn.big { min-height: 50px; }
 .sheet .sheet-btns { display: grid; gap: 10px; margin-top: 6px; }
 .btn.outline { background: transparent; border: 2px solid var(--accent); color: var(--accent); }
@@ -406,7 +411,10 @@ function T() {   // the current timing; also reads the short-lived days/mastered
   for (const [k, v] of Object.entries(st.timing || {})) if (k in t && Number.isFinite(v)) t[k] = v;
   return t;
 }
-const whenText = (n) => (n <= 0 ? "later today" : n === 1 ? "tomorrow" : `in ${n} days`);
+const whenText = (n) => (n >= 100000 ? "never" : n <= 0 ? "later today" : n === 1 ? "tomorrow" : `in ${n} days`);
+/* Set by hand from the answer screen (situation "manual"). "Never" parks the sentence far in the future and counts it as known. */
+const NEVER_DAY = 999999;
+const SCHED_CHOICES = [["Review in…", ""], ["Later today", 0], ["Tomorrow", 1], ["In 3 days", 3], ["In a week", 7], ["In 2 weeks", 14], ["In a month", 30], ["In 3 months", 90], ["In 6 months", 180], ["Never (I know it)", "never"]];
 const daysText = () => { const t = T(); return `${t.right1}, ${t.right2}, ${t.right3}, then ${t.right4} day${t.right4 === 1 ? "" : "s"}`; };
 const blank = () => ({ v: 1, c: {}, log: {}, set: Object.assign({}, DEFAULT_SET), st: 0 });
 let S = blank();
@@ -861,6 +869,12 @@ function renderSettings() {
       h("label", { for: "set-perday" }, "New sentences", perDay),
       ALLOW_PICK ? h("label", { for: "set-mode" }, "How to answer", mode) : null,
       timing,
+      (() => {
+        const ids = Object.keys(S.c).filter((id) => S.c[id][1] >= NEVER_DAY); if (!ids.length) return null;
+        const row = h("div", { class: "row" }, h("span", { class: "note" }, `${ids.length} sentence${ids.length === 1 ? "" : "s"} set to never come back.`),
+          h("button", { class: "btn small", type: "button", onclick: () => { const t = today(); for (const id of ids) { const c = S.c[id]; S.c[id] = [c[0], t, c[2], c[3], c[4], Date.now(), t, "manual"]; } save(); renderPill(); row.replaceChildren(h("span", { class: "note" }, "They're back in today's reviews.")); } }, "Bring them back"));
+        return row;
+      })(),
       h("label", { for: "set-audio" }, "Read the sentence aloud after you answer", chk("set-audio", "audio")),
       h("label", { for: "set-sounds" }, "Sounds when you're right", (() => { const c = chk("set-sounds", "sounds"); c.addEventListener("change", () => { if (c.checked) playSfx("right"); }); return c; })()),
       h("label", { for: "set-en" }, "Show the English right away", chk("set-en", "showEn")),
@@ -907,6 +921,7 @@ function renderTiming() {
 function reschedule() {
   let n = 0; const t = T();
   for (const [id, c] of Object.entries(S.c)) {
+    if (c[7] === "manual") continue;                    // you set this one by hand
     const last = Number.isFinite(c[6]) ? c[6] : dayNum(c[5] || Date.now());
     const m = c[0];
     const sit = t[c[7]] !== undefined ? c[7] : m === 0 ? "wrong" : m < 4 ? "right" + m : (c[1] - last > t.right4 ? "checkup" : "right4");
@@ -1154,7 +1169,7 @@ function finish(ok, info) {
   Play.outcomes[Play.idx] = ok;
   const rec = recordAnswer(Object.assign({ id: s.id, a: info.picked !== undefined ? info.picked : info.typed || "", ok: ok ? 1 : 0, k: firstAttempt ? "first" : "retry", m: info.picked !== undefined ? "choice" : "type" },
     info.offBy ? { off: info.offBy } : {}, info.gaveUp ? { dk: 1 } : {}));
-  let requeued = null;
+  let requeued = null;   // reassigned when you mark it mastered by hand
   if (!ok) { requeued = { id: s.id, retry: true }; Play.queue.push(requeued); }
   const { q, sentence, controls, fb, en, word, pre, post, fillMeta } = Play.els;
   en.classList.remove("hidden");
@@ -1174,6 +1189,29 @@ function finish(ok, info) {
     return `${r.m * 25}% mastered · ${4 - r.m} more in a row to master it · back ${back(r.due)}`;
   };
   const infoEl = h("div", { class: "next-info" }, nextInfo(res, ok));
+  // Your own call on this sentence, like Clozemaster: not mastered, mastered, or when it comes back.
+  const chipNot = h("button", { class: "chip-btn", type: "button" }, "↺ Not mastered");
+  const chipYes = h("button", { class: "chip-btn", type: "button" }, "✓ Mastered");
+  const whenSel = h("select", { class: "chip-sel", "aria-label": "When it comes back" }, SCHED_CHOICES.map(([label, d]) => h("option", { value: String(d) }, label)));
+  const paintSched = () => { const c = S.c[s.id]; chipNot.classList.toggle("on", !!c && c[0] === 0); chipYes.classList.toggle("on", !!c && c[0] === 4); };
+  const setMine = (m, days, msg) => {
+    const t = today(), cur = S.c[s.id] || [0, t, 1, 0, 0, Date.now(), t];
+    S.c[s.id] = [m, days === "never" ? NEVER_DAY : t + days, cur[2], cur[3], cur[4], Date.now(), t, "manual"];
+    if (m === 4 && requeued) {                          // you know it: no need to repeat it at the end of this round
+      const k = Play.queue.indexOf(requeued); if (k > Play.idx) Play.queue.splice(k, 1);
+      requeued = null; nextBtn.textContent = nextLabel();
+    }
+    save(); fillMeta(); renderPill(); paintSched(); infoEl.textContent = msg;
+  };
+  chipNot.addEventListener("click", () => { whenSel.value = ""; setMine(0, T().wrong, `Set to not mastered (0%). Back ${whenText(T().wrong)}.`); });
+  chipYes.addEventListener("click", () => { whenSel.value = ""; setMine(4, T().checkup, `Set to mastered. Back ${whenText(T().checkup)} for a check-up.`); });
+  whenSel.addEventListener("change", () => {
+    if (whenSel.value === "") return;
+    const d = whenSel.value === "never" ? "never" : +whenSel.value, c = S.c[s.id];
+    setMine(d === "never" ? 4 : c ? c[0] : 0, d, d === "never" ? "It won't come back (counted as known). Settings can bring it back." : `Next review ${whenText(d)}.`);
+  });
+  const schedRow = h("div", { class: "sched" }, chipNot, chipYes, whenSel);
+  paintSched();
   const nextLabel = () => (Play.idx + 1 < Play.queue.length ? "Next" : "See the round");
   const nextBtn = h("button", { class: "btn primary big", type: "button", id: "next" }, nextLabel());
   nextBtn.addEventListener("click", nextQuestion);
@@ -1233,7 +1271,7 @@ function finish(ok, info) {
     if (open) requestAnimationFrame(() => { const r = panel.getBoundingClientRect(), limit = innerHeight - sheet.offsetHeight - 12, want = Math.min(r.height, 220); if (r.top + want > limit) window.scrollBy({ top: r.top + want - limit, behavior: "smooth" }); });
   });
   const sheet = h("div", { class: "sheet " + (ok ? "good" : "bad"), role: "region", "aria-label": "Result" },
-    h("div", { class: "sheet-in" }, lbl, answerLine, altLine, accentLine, nearLine, infoEl, override, h("div", { class: "sheet-btns" }, explainBtn, nextBtn)));
+    h("div", { class: "sheet-in" }, lbl, answerLine, altLine, accentLine, nearLine, infoEl, schedRow, override, h("div", { class: "sheet-btns" }, explainBtn, nextBtn)));
   showPanel();
   $("#view").append(sheet);
   Play.ro = new ResizeObserver(() => $("#view").style.setProperty("--sheet-h", sheet.offsetHeight + "px"));
